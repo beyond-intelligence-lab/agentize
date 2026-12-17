@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 
 from hmz import cli, places
+from hmz.cli import beyond
 from tests.integration.doubles_core import AGENT, install
 
 pytestmark = [pytest.mark.timeout(90), pytest.mark.usefixtures("daemon")]
@@ -281,6 +282,34 @@ def test_graph(
     assert "foreground_input" in console("pause now\n/graph\nyes\n/usage\n/quit\n")
     assert run("status")["paused"]
     assert "foreground_output" in console("/usage\n/quit\n")
+
+
+def test_beyond_workspace(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = tmp_path / "project"
+    workspace = tmp_path / "experiment"
+    monkeypatch.setattr("sys.stdin", io.StringIO("/quit\n"))
+    assert (
+        beyond.main(["--repo", str(repo), "--workspace", str(workspace), "/graph"]) == 0
+    )
+    binding = json.loads((workspace / ".beyond.json").read_bytes())
+    name = binding["graph"]
+    assert "Graph r1" in capsys.readouterr().out
+    assert cli.main(["graph", "pause", name]) == 0
+    assert beyond.main(["--resume", "missing"]) == 1
+    assert beyond.main(["--workspace", str(workspace), "--repo", str(tmp_path)]) == 1
+    for args in (["--resume"], ["--resume", name], ["--workspace", str(workspace)]):
+        assert beyond.main(args) == 0
+        output = capsys.readouterr().out
+        assert name in output
+        assert "paused" in output
+    monkeypatch.chdir(repo)
+    assert beyond.main([]) == 0
+    default = capsys.readouterr().out
+    assert name not in default
+    assert beyond.main([]) == 0
+    assert capsys.readouterr().out == default
 
 
 def test_existing_repository(

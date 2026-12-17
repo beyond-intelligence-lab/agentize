@@ -142,6 +142,7 @@ Source = "https://github.com/humanfia/humanize"
 Issues = "https://github.com/humanfia/humanize/issues"
 
 [project.scripts]
+beyond = "hmz.cli.beyond:main"
 hmz = "hmz.cli:main"
 
 [build-system]

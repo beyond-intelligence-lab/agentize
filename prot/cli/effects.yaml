@@ -21,6 +21,9 @@ unit: cli
 
 filesystem:
   read:
+    - "{arg:workspace}/.beyond.json"
+    - "{arg:workspace}/"
+    - "{arg:repo}/"
     - ${XDG_RUNTIME_DIR}/  # install checks whether this directory can locate the daemon
     - "{migration:target}/**"
     - "{migration:target-parent}/.hmz-migrate-*/**"
@@ -52,6 +55,9 @@ filesystem:
     - ssh:{route:tmp}/hmz-{uid}/daemon.json
     - ssh:{route:tmp}/humanize-{uid}/daemon.json
   write:
+    - "${XDG_STATE_HOME}/hmz/beyond/**"
+    - "{arg:workspace}/.beyond.json"
+    - "{arg:workspace}/.*.new"
     - ${XDG_STATE_HOME}/hmz/console/*.json
     - ${XDG_STATE_HOME}/hmz/console/.*.new
     - ${XDG_STATE_HOME}/hmz/migration.json
@@ -70,6 +76,11 @@ filesystem:
     - ${XDG_CONFIG_HOME}/systemd/user/hmz-daemon.service
     - ${SSLKEYLOGFILE}  # where it is set: the TLS secrets of a p2p route's media, appended by Python's ssl
   create:
+    - "${XDG_STATE_HOME}/hmz/beyond/"
+    - "${XDG_STATE_HOME}/hmz/beyond/**"
+    - "{arg:workspace}/"
+    - "{arg:workspace}/.beyond.json"
+    - "{arg:workspace}/.*.new"
     - ${XDG_STATE_HOME}/hmz/console/
     - ${XDG_STATE_HOME}/hmz/console/*.json
     - ${XDG_STATE_HOME}/hmz/console/.*.new
@@ -93,6 +104,8 @@ filesystem:
     - ${XDG_CONFIG_HOME}/systemd/user/hmz-daemon.service
     - ${SSLKEYLOGFILE}
   delete:
+    - "${XDG_STATE_HOME}/hmz/beyond/**/.*.new"
+    - "{arg:workspace}/.*.new"
     - ${XDG_STATE_HOME}/hmz/console/.*.new
     - ${XDG_STATE_HOME}/hmz/.migration.json.*.new
     - "{migration:target-parent}/.hmz-migrate-*/**"

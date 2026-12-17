@@ -415,10 +415,18 @@ def run(call: Call) -> None:
     """Read foreground input without interleaving reports into unfinished lines."""
     if call.daemon not in {"", "local"}:
         raise Refused("Graph console requires the local daemon.")
-    console = Console(call)
+    interact(Console(call))
+
+
+def interact(console: Console, task: str | None = None) -> None:
+    """Share the foreground input loop between both local entry points."""
     console.emit(
-        f"A | {call.graph} | {console.agent} | /help /graph /pending /usage /quit"
+        f"A | {console.call.graph} | {console.agent} | /help /graph /research /pending /usage /quit"
     )
+    if task:
+        if task.strip() == "/quit":
+            return
+        console.line(task)
     if not sys.stdin.isatty():
         for line in sys.stdin:
             if line.strip() == "/quit":

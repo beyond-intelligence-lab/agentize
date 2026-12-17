@@ -108,6 +108,15 @@ Agents run with approvals bypassed, so start in a scratch repository. The
 
 ### Local research graphs
 
+Run `beyond` at a committed Git root or in an empty directory to talk to A.
+Use `beyond "your first task"` to start with a message, or
+`beyond --repo ./project --workspace ./experiment` to choose a workspace.
+The default is one workspace per repository under HMZ local state. An
+explicit workspace stores only `.beyond.json`; graph history and sessions
+stay in HMZ. Reopen with `beyond --workspace ./experiment`, `beyond --resume`
+(last opened), or `beyond --resume GRAPH` (including existing HMZ graphs).
+Reopening does not unpause research or replay tasks. Use `/quit` to leave.
+
 Open `hmz graph console GRAPH` for an existing local graph (default agent
 `copilot-rsi/gpt-6.1-sol`, override with `--agent`). Ask A about the graph
 or tell it to guide B. Review proposed writes and type `yes` to execute.
