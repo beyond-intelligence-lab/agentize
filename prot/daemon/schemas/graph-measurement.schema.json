@@ -1,0 +1,10 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "type":"object","additionalProperties":false,
+  "required":["protocol","evidence","metrics"],
+  "properties":{
+    "protocol":{"type":"string","minLength":1,"maxLength":1024,"pattern":"\\S"},
+    "evidence":{"type":"string","minLength":1,"maxLength":1024,"pattern":"\\S"},
+    "metrics":{"type":"object","minProperties":1,"maxProperties":32,"propertyNames":{"pattern":"^[A-Za-z][A-Za-z0-9_.-]{0,63}$"},"additionalProperties":{"type":"number"}}
+  }
+}

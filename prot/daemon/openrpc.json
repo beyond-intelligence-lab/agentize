@@ -9200,7 +9200,7 @@
     {
       "name": "graph.explore",
       "summary": "Start one daemon-local bounded exploration per graph.",
-      "description": "Start one daemon-local bounded exploration per graph. Returns run ID and status. Queue independent work/verify, grow selected paths, never publish. Wait on events; no automatic replay after daemon interruption. Unknown graph, invalid input or conflicting state: 400.",
+      "description": "Start one daemon-local bounded exploration per graph. Returns run ID and status. Queue independent work/verify, grow selected paths, never publish. Wait on events; no automatic replay after daemon interruption. Unknown graph, invalid input or conflicting state: 400. B may propose deferred edges but cannot approve proposals.",
       "paramStructure": "by-name",
       "params": [
         {
@@ -9277,7 +9277,7 @@
     {
       "name": "graph.status",
       "summary": "Return revision, paused, run (including status and step count), nodes grouped by name, visits, edges, jobs, questions and queue.",
-      "description": "Return revision, paused, run (including status and step count), nodes grouped by name, visits, edges, jobs, questions and queue. Interrupted runs require inspection. Unknown graph, invalid input or conflicting state: 400.",
+      "description": "Return revision, paused, run (including status and step count), nodes grouped by name, visits, edges, jobs, questions and queue. Interrupted runs require inspection. Unknown graph, invalid input or conflicting state: 400. Includes unverified reports in jobs, proposals in edges, storage metadata in visits and patches (integer count, bytes and limit on disk).",
       "paramStructure": "by-name",
       "params": [
         {
@@ -9380,7 +9380,7 @@
     {
       "name": "graph.decide",
       "summary": "Set selected, deferred or rejected for future traversals.",
-      "description": "Set selected, deferred or rejected for future traversals. Human choice takes precedence over B. Returns edge, decision, reason and by. Unknown graph, invalid input or conflicting state: 400.",
+      "description": "Set selected, deferred or rejected for future traversals. Human choice takes precedence over B. Returns edge, decision, reason and by. Unknown graph, invalid input or conflicting state: 400. Proposals require human selection; B cannot approve.",
       "paramStructure": "by-name",
       "params": [
         {
@@ -9516,7 +9516,7 @@
     {
       "name": "graph.show",
       "summary": "Read graph state including profile (empty object until configured).",
-      "description": "Read graph state: repo, branch, paused, visits, edges, jobs and revision. Graph names match [A-Za-z0-9_-]{1,64}. Invalid inputs, graph state or Git operation: 400. Chat errors as chat.start. Includes feedback and questions, including decision history.",
+      "description": "Read graph state: repo, branch, paused, visits, edges, jobs and revision. Graph names match [A-Za-z0-9_-]{1,64}. Invalid inputs, graph state or Git operation: 400. Chat errors as chat.start. Includes feedback and questions, including decision history. Includes unverified reports in jobs, proposals in edges and storage metadata in visits.",
       "paramStructure": "by-name",
       "params": [
         {
@@ -9600,8 +9600,8 @@
     },
     {
       "name": "graph.visit",
-      "summary": "Create a detached worktree visit at the graph tip.",
-      "description": "Create a detached worktree visit at the graph tip. Optional via selects a selected edge to node. Returns visit, node, goal, path, base, via. Graph names match [A-Za-z0-9_-]{1,64}. Invalid inputs, graph state or Git operation: 400. Chat errors as chat.start. after: comma-separated required published visits, checked before checkout.",
+      "summary": "Create a detached visit from the shared tip or a historical candidate.",
+      "description": "Returns visit, node, goal, path, base, via, after. Optional from_job requires a selected via path and a local verified or rejected verify job. Returns also from_job and shared (tip at creation); base is the immutable candidate. New visits start open. Graph names match [A-Za-z0-9_-]{1,64}. Invalid inputs, graph state or Git operation: 400. after: comma-separated required published visits. Proposal ancestors require human selection.",
       "paramStructure": "by-name",
       "params": [
         {
@@ -9638,6 +9638,7 @@
             "type": "string"
           }
         },
+        {"name":"from_job","schema":{"type":"string","pattern":"^J[1-9][0-9]*$"}},
         {
           "name": "idem",
           "schema": {
@@ -9682,7 +9683,7 @@
     {
       "name": "graph.edge",
       "summary": "Record a selected, deferred or rejected edge from a visit or edge to a node.",
-      "description": "Record a selected, deferred or rejected edge from a visit or edge to a node. Returns edge and inputs. Graph names match [A-Za-z0-9_-]{1,64}. Invalid inputs, graph state or Git operation: 400. Chat errors as chat.start.",
+      "description": "Record a selected, deferred or rejected edge from a visit or edge to a node. With proposal true record a deferred B proposal requiring human selection. Returns edge and inputs. Graph names match [A-Za-z0-9_-]{1,64}. Invalid inputs, graph state or Git operation: 400. Chat errors as chat.start.",
       "paramStructure": "by-name",
       "params": [
         {
@@ -9720,6 +9721,7 @@
             "type": "string"
           }
         },
+        {"name":"proposal","schema":{"type":"boolean"}},
         {
           "name": "idem",
           "schema": {
@@ -9764,7 +9766,7 @@
     {
       "name": "graph.work",
       "summary": "Run an independent chat in the visit and wait.",
-      "description": "Run an independent chat in the visit and wait. Optional lock excludes other holders in this graph. Returns job, visit, status, answer, chat and candidate (empty). Graph names match [A-Za-z0-9_-]{1,64}. Invalid inputs, graph state or Git operation: 400. Chat errors as chat.start. HMZ_ASK: question yields waiting, releases resources and records the question. Optional conductor defaults to job agent unless graph feedback overrides it. User route waits; b-first asks B then escalates on abstention; b-only never escalates. Subsequent tasks receive replies.",
+      "description": "Run an independent chat in the visit and wait. Optional lock excludes other holders in this graph. Returns job, visit, status, answer, chat and candidate (empty). Graph names match [A-Za-z0-9_-]{1,64}. Invalid inputs, graph state or Git operation: 400. Chat errors as chat.start. HMZ_ASK: question yields waiting, releases resources and records the question. Optional conductor defaults to job agent unless graph feedback overrides it. User route waits; b-first asks B then escalates on abstention; b-only never escalates. Subsequent tasks receive replies. HMZ_RESULT: JSON per research-result.schema.json adds an unverified report and up to four deferred proposals. Invalid reports fail. Deduplicate proposals by source visit and normalized target.",
       "paramStructure": "by-name",
       "params": [
         {
@@ -9852,7 +9854,7 @@
     {
       "name": "graph.verify",
       "summary": "Snapshot nonignored work and verify in a fresh read-only chat.",
-      "description": "Snapshot nonignored work and verify in a fresh read-only chat. First line PASS <commit> verifies, otherwise rejected. Returns job, visit, status, answer, chat and candidate. Graph names match [A-Za-z0-9_-]{1,64}. Invalid inputs, graph state or Git operation: 400. Chat errors as chat.start. HMZ_ASK: question yields waiting, releases resources and records the question. Optional conductor defaults to job agent unless graph feedback overrides it. User route waits; b-first asks B then escalates on abstention; b-only never escalates. After a reply only verify is admitted for this visit and reuses the exact candidate.",
+      "description": "Snapshot nonignored work and verify in a fresh read-only chat. First line PASS <commit> verifies, otherwise rejected. Returns job, visit, status, answer, chat and candidate. Optional final HMZ_MEASURE: JSON line per graph-measurement.schema.json adds measurement (JSON string) to result and projected job, bound to candidate and fingerprint. Invalid measurements fail the job (400). Graph names match [A-Za-z0-9_-]{1,64}. Invalid inputs, graph state or Git operation: 400. Chat errors as chat.start. HMZ_ASK: question yields waiting, releases resources and records the question. Optional conductor defaults to job agent unless graph feedback overrides it. User route waits; b-first asks B then escalates on abstention; b-only never escalates. After a reply only verify is admitted for this visit and reuses the exact candidate.",
       "paramStructure": "by-name",
       "params": [
         {
@@ -9931,9 +9933,131 @@
       "x-hmz-writes": true
     },
     {
+      "name": "graph.archive",
+      "summary": "Pack an idle completed visit into a verified gzip Git binary diff and release only its detached worktree.",
+      "description": "Pack an idle completed visit into a verified gzip Git binary diff and release only its detached worktree. Refuse ignored files, local commits, divergent staged snapshots, submodules, unrepresentable content or over 64 MiB distinct compressed patches per graph. Returns visit, tree, digest, bytes (decimal string), storage (archived). Invalid or active state, invalid graph or Git error: 400.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "graph",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "visit",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "idem",
+          "schema": {
+            "$ref": "#/components/schemas/Idem"
+          }
+        }
+      ],
+      "result": {
+        "name": "archive",
+        "schema": {
+          "type": "object"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidRequest"
+        },
+        {
+          "$ref": "#/components/errors/InvalidParams"
+        },
+        {
+          "$ref": "#/components/errors/InternalError"
+        },
+        {
+          "$ref": "#/components/errors/Cancelled"
+        },
+        {
+          "$ref": "#/components/errors/TooLarge"
+        },
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/Refused"
+        }
+      ],
+      "x-hmz-reach": {
+        "scope": "never"
+      },
+      "x-hmz-writes": true
+    },
+    {
+      "name": "graph.restore",
+      "summary": "Check the archived SHA256 and tree, then restore the absent visit worktree against its recorded base.",
+      "description": "Check the archived SHA256 and tree, then restore the absent visit worktree against its recorded base. Returns visit, digest, bytes (decimal string), storage (archived or live). Invalid or active state, invalid graph or Git error: 400.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "graph",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "visit",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "idem",
+          "schema": {
+            "$ref": "#/components/schemas/Idem"
+          }
+        }
+      ],
+      "result": {
+        "name": "restore",
+        "schema": {
+          "type": "object"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidRequest"
+        },
+        {
+          "$ref": "#/components/errors/InvalidParams"
+        },
+        {
+          "$ref": "#/components/errors/InternalError"
+        },
+        {
+          "$ref": "#/components/errors/Cancelled"
+        },
+        {
+          "$ref": "#/components/errors/TooLarge"
+        },
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/Refused"
+        }
+      ],
+      "x-hmz-reach": {
+        "scope": "never"
+      },
+      "x-hmz-writes": true
+    },
+    {
       "name": "graph.publish",
-      "summary": "Advance the unchecked-out graph branch conditionally from the visit base to its verified commit.",
-      "description": "Advance the unchecked-out graph branch conditionally from the visit base to its verified commit. Returns visit and commit. Graph names match [A-Za-z0-9_-]{1,64}. Invalid inputs, graph state or Git operation: 400. Chat errors as chat.start.",
+      "summary": "Fast-forward the unchecked-out graph branch to a verified commit.",
+      "description": "Compare against the shared tip recorded at creation (base for ordinary visits), requiring fast-forward ancestry. Returns visit and commit. Graph names match [A-Za-z0-9_-]{1,64}. Invalid inputs, graph state or Git operation: 400.",
       "paramStructure": "by-name",
       "params": [
         {

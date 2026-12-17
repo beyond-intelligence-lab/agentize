@@ -41,7 +41,7 @@ hmz-graph - record research visits and publish verified work
 
 *hmz graph direct* _GRAPH_ _AGENT_ _MESSAGE_ [*--chat* _CHAT_] [*--allow* _OP_]
 
-*hmz graph visit* _GRAPH_ _NODE_ _GOAL_ [*--via* _EDGE_] [*--after* _VISITS_]
+*hmz graph visit* _GRAPH_ _NODE_ _GOAL_ [*--via* _EDGE_] [*--after* _VISITS_] [*--from-job* _JOB_]
 
 *hmz graph edge* _GRAPH_ _SOURCE_ _TARGET_ _REASON_ _DECISION_
 
@@ -51,6 +51,10 @@ hmz-graph - record research visits and publish verified work
 
 *hmz graph publish* _GRAPH_ _VISIT_
 
+*hmz graph archive* _GRAPH_ _VISIT_
+
+*hmz graph restore* _GRAPH_ _VISIT_
+
 *hmz graph pause* _GRAPH_ [*--visit* _VISIT_]
 
 *hmz graph resume* _GRAPH_ [*--visit* _VISIT_]
@@ -59,7 +63,7 @@ hmz-graph - record research visits and publish verified work
 
 console is a local line-oriented session with A. Natural language reads
 graph state and can propose explore, steer, edge, decide, pause, resume,
-answer, resolve and publish. Only a separate yes confirms a displayed
+answer, resolve, archive, restore and publish. Only a separate yes confirms a displayed
 write plan. Plans run in order and stop on error without rollback.
 Background reports are read-only: after five seconds idle, human decisions
 precede failures and blocked decisions, then progress, FIFO within a class.
@@ -84,6 +88,14 @@ assignments. /compare V1 V2 compares two distinct existing visits, their
 bases, candidates and recorded job outcomes, not inferred performance.
 Invalid view arguments are reported locally. Direct views leave a pending
 write confirmation intact; they never execute or confirm a plan.
+/research shows per-visit job reports, evidence, proposed paths, archive
+state and deduplicated patch storage. Metrics are claims, not verification.
+/research and /compare show code provenance separately from edges.
+Verification may append a final HMZ_MEASURE: JSON line conforming to
+graph-measurement.schema.json. Invalid measurements fail the job.
+Only current verified candidates with matching protocol and known matching
+environment fingerprints are compared on common metric keys. Values are
+verification-session reports, not proof of reproduction or improvement.
 
 GRAPH is a daemon-local name of 1-64 ASCII letters, digits, underscores or
 hyphens. init uses the committed HEAD of an existing local repository root
@@ -103,11 +115,30 @@ and up to 64 tracked tool names under tools/. Changes become available on
 new visits after publication. Job history includes the resolved prompt,
 profile fingerprint and baseline. Unconfigured graphs retain legacy behavior.
 
-visit creates a detached worktree from the graph tip, returning its path
+visit creates a detached worktree from the graph tip by default, returning its path
 and a V-number. Repeating NODE creates a new visit. edge records a path
 from a visit or an edge to a node with its reason and decision (selected,
 deferred or rejected), returning an E-number. Only selected edges to
 NODE may be traversed.
+
+Workers may reply HMZ_RESULT: followed by a JSON object conforming to
+research-result.schema.json. Reports are unverified and attached to their
+job. Invalid reports fail the job. Up to four proposals per job become
+deferred edges, deduplicated by source visit and normalized target. Neither
+an exploration conductor nor a worker may approve proposals; use decide
+to select a path. Autonomous exploration edges are deferred. Traversing
+an edge chain containing proposals requires their human selection.
+
+archive stores a compressed Git binary diff against the visit base and
+removes only the detached visit worktree after a verified round trip.
+Only idle, completed visits outside active exploration are eligible.
+Ignored files, submodules, local commits, divergent staged snapshots
+and non-reproducible files are
+refused. Git file contents and executable bits are preserved, not staging
+state, empty directories or timestamps. restore recreates the worktree.
+Both return visit, digest, bytes and storage. Patches are content addressed
+and retained across restores. The per-graph limit is 64 MiB of distinct
+compressed patches, not Git objects, active worktrees or event history.
 
 work starts a new chat in the visit worktree and waits for its first answer.
 Concurrent workers share that directory; use disjoint files. verify takes a
@@ -207,6 +238,12 @@ without undoing existing visits. Both wake a waiting conductor.
 
 *--allow* _OP_
 	Authorize one visit, edge, work, verify, publish, pause or resume.
+
+*--from-job* _JOB_
+	With --via, fork the immutable candidate of a verified or rejected
+	verify job in this graph. Record from_job, base and shared (tip at
+	creation). Neither verdict nor metrics transfer. Publication requires
+	new verification, unchanged shared tip and fast-forward ancestry.
 
 *--via* _EDGE_
 	Record a traversal.

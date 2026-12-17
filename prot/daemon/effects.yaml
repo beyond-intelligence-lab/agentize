@@ -205,6 +205,7 @@ env:
     - "{harness:home-var}"  # each harness's home variable, as its driver's profile names it, pointed at a virtual home
     - GIT_TERMINAL_PROMPT
     - GIT_CONFIG_NOSYSTEM
+    - GIT_INDEX_FILE  # isolated graph patch construction and replay checks
     - NVIDIA_TF32_OVERRIDE
     - CUDA_VISIBLE_DEVICES
     - CUDA_HOME

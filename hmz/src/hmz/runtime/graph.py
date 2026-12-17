@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 type Fields = dict[str, str]
@@ -38,6 +39,8 @@ def project(events: list[Event]) -> Event:
             edges[data["edge"]] = dict(data)
         elif kind == "decide":
             edges[data["edge"]].update(data)
+        elif kind in {"archive", "restore"}:
+            visits[data["visit"]].update(data)
         elif kind in {"pause", "resume"} and "visit" in data:
             if kind == "pause":
                 holds.add(data["visit"])
@@ -58,6 +61,12 @@ def project(events: list[Event]) -> Event:
             if kind == "question":
                 questions[data["question"]] = dict(data)
             job = jobs[data["job"]]
+            if "measurement" in data:
+                job["measurement"] = data["measurement"]
+            if "report" in data:
+                job["report"] = data["report"]
+                for proposal in json.loads(data["proposals"]):
+                    edges[proposal["edge"]] = proposal
             job["status"] = data["status"]
             visit = visits[job["visit"]]
             running[job["visit"]] -= 1
@@ -135,6 +144,8 @@ def admit(state: Event, visit: str, role: str, lock: str) -> Fields:
     if visit not in state["visits"]:
         raise ValueError("Unknown visit.")
     current = state["visits"][visit]
+    if current.get("storage") == "archived":
+        raise ValueError("Restore the archived visit first.")
     if current.get("held"):
         raise ValueError("Visit paused.")
     if current["status"] == "waiting":

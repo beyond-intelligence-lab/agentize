@@ -115,6 +115,29 @@ Ask A to show the graph, list pending decisions or compare visits. For
 the same views without a model call, enter `/graph`, `/pending` or
 `/compare V1 V2`. `/help` lists the controls. You can inspect these views
 while a write plan awaits confirmation.
+`/research` shows self-reported metrics, evidence, hypotheses and compressed
+storage. A worker may return `HMZ_RESULT:` followed by JSON matching
+`prot/daemon/schemas/research-result.schema.json`. At most four proposals
+per job become deferred edges. Select them explicitly before traversal.
+Use `hmz graph archive GRAPH VISIT` on an idle completed visit to verify
+and save a binary patch before releasing its worktree; `hmz graph restore
+GRAPH VISIT` restores Git file content, not staging or timestamps. Remove
+ignored build products yourself first. The 64 MiB quota covers distinct
+compressed patches only, not repository objects, checkouts or graph history.
+
+To branch from an unpublished candidate, use e.g. `hmz graph visit demo
+fusion "Fuse transforms" --via E2 --from-job J3`. The selected edge must
+target `fusion`; the job must be a completed verification in this graph.
+Even rejected candidates can seed experiments. Omitting `--from-job` uses
+the shared tip. Children start unverified. Publishing requires a fresh
+verification and a fast-forward from the unchanged shared tip.
+
+A verification session that actually measured the candidate can append
+`HMZ_MEASURE: {"protocol":"FP32 v1 median ms","evidence":"trace #7","metrics":{"median_ms":12.5}}`
+as its last line after the verdict. `/research` shows the source job and
+measurement; `/compare V2 V3` pairs common metrics only on matching protocols
+and known matching environment fingerprints for current verified commits.
+These remain session reports, not independent proof of the underlying data.
 After five idle seconds the terminal reports human questions, failures,
 then progress. `/usage` distinguishes native Copilot counters, context
 occupancy and fallback estimates. Copilot and Codex keep separate A chats

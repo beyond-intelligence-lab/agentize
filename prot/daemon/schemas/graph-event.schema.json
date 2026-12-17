@@ -8,7 +8,13 @@
   "properties": {
     "seq": {"type":"integer", "minimum":1},
     "at": {"type":"number", "description":"Unix seconds"},
-    "kind": {"enum":["init","configure","visit","edge","pause","resume","started","chat","finished","failed","published","feedback","question","decision","escalated","blocked","explore","steer","decide","plan","queued","settled","ended"]},
-    "data": {"type":"object", "additionalProperties":{"type":"string"}}
+    "kind": {"enum":["init","configure","visit","edge","pause","resume","started","chat","finished","failed","published","feedback","question","decision","escalated","blocked","explore","steer","decide","plan","queued","settled","ended","archive","restore"]},
+    "data": {"type":"object", "additionalProperties":{"type":"string"},
+      "properties":{
+        "from_job":{"type":"string","pattern":"^J[1-9][0-9]*$"},
+        "shared":{"type":"string","description":"Shared branch tip when forking a candidate"},
+        "measurement":{"type":"string","contentMediaType":"application/json","contentSchema":{"$ref":"graph-measurement.schema.json"}}
+      }
+    }
   }
 }

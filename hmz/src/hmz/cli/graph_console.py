@@ -31,6 +31,8 @@ _LIMIT = 8192
 _EXCERPT = 1000
 _IDLE = 5
 TOOLS = {
+    "archive": "visit",
+    "restore": "visit",
     "explore": "message steps",
     "steer": "message",
     "edge": "source target reason decision",
@@ -151,8 +153,8 @@ def _plan(raw: object) -> list[Row]:
 def _summary(state: Row) -> str:
     fields = {
         "run": ("run", "status", "steps", "limit", "message", "guidance"),
-        "visits": ("node", "goal", "via", "status", "held"),
-        "jobs": ("visit", "status", "agent", "chat"),
+        "visits": ("node", "goal", "via", "from_job", "status", "held", "storage"),
+        "jobs": ("visit", "role", "status", "agent", "chat"),
         "queue": ("visit", "status", "summary"),
         "edges": ("source", "target", "reason", "decision", "by"),
         "questions": ("visit", "route", "text", "reply"),
@@ -258,6 +260,7 @@ class Console:
             "/pending",
             "/help",
             "/compare",
+            "/research",
         }:
             self.view(text)
             return
@@ -320,7 +323,8 @@ class Console:
             "requested by the current user. Never claim execution. Reply only JSON "
             '{"text":"reply","actions":[{"op":"steer","params":{"message":"..."}}]}. '
             "Use [] for reads. For topology, pending work, visit comparisons or help, "
-            'return only {"view":"/graph"} or use /pending, /compare V1 V2 or /help '
+            'return only {"view":"/graph"} or use /pending, /compare V1 V2 or /help. '
+            "Use /research for evidence, metrics, proposals and storage "
             "as the view value. Substitute requested visit IDs. The client renders full data. "
             "Fields are strings except steps (integer 1-100); ? optional. "
             "Decision: selected/deferred/rejected. explore starts B, steer guides active B. "

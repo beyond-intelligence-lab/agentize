@@ -1,5 +1,6 @@
 """Graph projection, admission and commit-bound verdicts."""
 
+import json
 import os
 import subprocess
 from pathlib import Path
@@ -9,6 +10,55 @@ import pytest
 
 from hmz.runtime.graph import Event, admit, overview, project, verdict
 from hmz.runtime.graph_pool import Pool, profile
+from hmz.runtime.graph_research import measurement_fields, report_fields
+
+
+def test_measurement_must_be_one_complete_final_record() -> None:
+    assert measurement_fields("PASS abc\nordinary review") == {}
+    marker = 'HMZ_MEASURE: {"protocol":"v1","metrics":{"ms":2},"evidence":"trace"}'
+    for item in (
+        marker + "\n" + marker,
+        marker + "\nextra",
+        marker.replace("2", "NaN"),
+    ):
+        with pytest.raises(ValueError, match=r"measurement|validation error"):
+            measurement_fields("PASS abc\n" + item)
+
+
+def test_research_reports_are_bounded_and_deduplicated() -> None:
+    job = {"visit": "V1", "job": "J2"}
+    proposals = [
+        {
+            "target": t,
+            "hypothesis": "traffic",
+            "gain": "1ms",
+            "cost": "1 run",
+            "falsification": "slower",
+        }
+        for t in ("fusion", " FUSION ", "split", "batch")
+    ]
+    report = {
+        "finding": "slow",
+        "evidence": "trace",
+        "metrics": {"ms": 0},
+        "proposals": proposals,
+    }
+    edges = {"E1": {"source": "V1", "target": "split"}}
+    result = report_fields("HMZ_RESULT: " + json.dumps(report), job, edges)
+    assert json.loads(result["report"])["metrics"] == {"ms": 0}
+    assert [
+        (e["edge"], e["target"], e["decision"]) for e in json.loads(result["proposals"])
+    ] == [("E2", "fusion", "deferred"), ("E3", "batch", "deferred")]
+    for invalid in (
+        {"proposals": [*proposals, proposals[0]]},
+        {"evidence": "  "},
+        {"metrics": {"ms": float("inf")}},
+        {"metrics": {"ms": True}},
+    ):
+        with pytest.raises(ValueError, match="validation error"):
+            report_fields(
+                "HMZ_RESULT: " + json.dumps({**report, **invalid}), job, edges
+            )
 
 
 def test_exclusive_gpu_and_drift(

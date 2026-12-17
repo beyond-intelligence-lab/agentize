@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type":"object", "additionalProperties":false,
+  "required":["finding","evidence","metrics","proposals"],
+  "$defs":{"text":{"type":"string","minLength":1,"maxLength":1024,"pattern":"\\S"}},
+  "properties":{
+    "finding":{"$ref":"#/$defs/text"},
+    "evidence":{"$ref":"#/$defs/text"},
+    "metrics":{"type":"object","maxProperties":32,"propertyNames":{"pattern":"^[A-Za-z][A-Za-z0-9_.-]{0,63}$"},"additionalProperties":{"type":"number"}},
+    "proposals":{"type":"array","maxItems":4,"items":{
+      "type":"object","additionalProperties":false,
+      "required":["target","hypothesis","gain","falsification","cost"],
+      "properties":{"target":{"$ref":"#/$defs/text"},"hypothesis":{"$ref":"#/$defs/text"},"gain":{"$ref":"#/$defs/text"},"falsification":{"$ref":"#/$defs/text"},"cost":{"$ref":"#/$defs/text"}}
+    }}
+  }
+}

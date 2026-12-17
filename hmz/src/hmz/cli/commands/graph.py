@@ -121,7 +121,9 @@ def _step(
             f"\nPrevious action result: {json.dumps(previous, ensure_ascii=False)[:2500]}\n"
             f"Choose one action from {json.dumps(allowed)} or done. Reply only with "
             '{"op":"action","params":{}} using string parameter values. '
-            "via, after and lock are optional. "
+            "Only root visits omit via. Your edges await human selection. "
+            "after, from_job and lock are optional. "
+            "from_job requires via and a completed verify job. "
             f"Use agent {call.agent} for work and verify. "
             "After a resolved decision continue the visit. "
             "Do not repeat completed actions. Publish only verified results."
@@ -171,6 +173,11 @@ def _step(
         if not isinstance(params, dict) or not params.keys() <= set(_args[allow]):
             raise Refused("Unexpected action parameters.")
         given: dict[str, Any] = {"graph": call.graph, **params}
+        if allow == "edge":
+            given["decision"] = "deferred"
+            given["proposal"] = True
+        if allow == "visit" and state["visits"] and not given.get("via"):
+            raise Refused("New autonomous visits require a selected edge.")
         if allow in {"work", "verify"}:
             given["conductor"] = call.agent
         if running and call.client.call("graph.show", {"graph": call.graph})["paused"]:
@@ -180,6 +187,8 @@ def _step(
 
 
 _args = {
+    "archive": ("visit",),
+    "restore": ("visit",),
     "explore": ("agent", "message", "steps"),
     "steer": ("message",),
     "status": (),
@@ -193,7 +202,7 @@ _args = {
     "init": ("repo",),
     "show": (),
     "history": (),
-    "visit": ("node", "goal", "via", "after"),
+    "visit": ("node", "goal", "via", "after", "from_job"),
     "edge": ("source", "target", "reason", "decision"),
     "work": ("visit", "agent", "task", "lock"),
     "verify": ("visit", "agent", "task"),
@@ -202,6 +211,8 @@ _args = {
     "resume": ("visit",),
 }
 _examples = {
+    "archive": "V1",
+    "restore": "V1",
     "explore": 'claude/sonnet "Explore alternatives" --steps 8',
     "steer": '"Focus on memory traffic"',
     "decide": 'E1 selected "Prioritize latency"',
@@ -224,6 +235,8 @@ _examples = {
     "resume": "",
 }
 _summary = {
+    "archive": "verify a patch and release the visit worktree",
+    "restore": "restore an archived visit worktree",
     "explore": "start bounded exploration in the daemon",
     "steer": "guide the active exploration",
     "decide": "choose a path for future visits",
@@ -248,6 +261,8 @@ _summary = {
 
 
 _fields = {
+    "archive": "visit digest bytes storage tree",
+    "restore": "visit digest bytes storage",
     "explore": "run status",
     "steer": "run message",
     "decide": "edge decision reason by",
@@ -261,10 +276,10 @@ _fields = {
     "init": "repo branch base",
     "history": "events",
     "show": "repo branch base revision visits jobs edges paused profile feedback questions",
-    "visit": "visit node goal path base via",
+    "visit": "visit node goal path base via after from_job shared",
     "edge": "edge source target reason decision",
     "work": "job visit chat candidate answer status",
-    "verify": "job visit chat candidate answer status",
+    "verify": "job visit chat candidate answer status measurement",
     "publish": "visit commit",
     "pause": "paused",
     "resume": "paused",
@@ -285,6 +300,12 @@ _types = {
 
 
 def _arg(name: str, op: str = "") -> Arg:
+    if name == "from_job":
+        return Arg(
+            ("--from-job",),
+            "inherit a verification candidate with --via",
+            metavar="JOB",
+        )
     if name == "visit" and op in {"pause", "resume"}:
         return Arg(("--visit",), "scope to this branch", metavar="VISIT")
     if name == "steps":
