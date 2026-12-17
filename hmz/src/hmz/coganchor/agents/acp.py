@@ -451,6 +451,9 @@ class AcpSession(SessionBase):
         super().__init__(agent, cwd)
         self._link: AcpConnection | None = None
         self._copilot = False
+        self._provider_name = ""
+        self._context_usage: dict[str, int] = {}
+        self._compact_available = False
         #: The chunks a turn arrives in, gathered into the messages they are chunks of: ACP
         #: says an agent's words a fragment at a time, and a fragment is not a thing to show.
         self._saying = Saying()
@@ -587,9 +590,14 @@ class AcpSession(SessionBase):
         """
         spoken = hello.get("protocolVersion")
         info = hello.get("agentInfo")
-        self._copilot = isinstance(info, dict) and (
-            cast("dict[str, Any]", info).get("name") == "Copilot"
+        self._provider_name = (
+            str(cast("dict[str,Any]", info).get("name", ""))
+            if isinstance(info, dict)
+            else ""
         )
+        self._copilot = self._provider_name == "Copilot"
+        self._compact_available = False
+        self._context_usage = {}
         if (
             isinstance(spoken, int)
             and not isinstance(spoken, bool)
@@ -1121,6 +1129,13 @@ class AcpSession(SessionBase):
           What it said, which is nothing for one that moved a state along.
         """
         kind = str(update.get("sessionUpdate") or "")
+        if kind == "available_commands_update":
+            commands: list[dict[str, Any]] = update.get("availableCommands") or []
+            self._compact_available = any(c.get("name") == "compact" for c in commands)
+        if kind == "usage_update":
+            used, size = update.get("used"), update.get("size")
+            if type(used) is int and type(size) is int and used >= 0 and size > 0:
+                self._context_usage = {"used": used, "size": size}
         if kind == "tool_call":
             # What it said before reaching for something is what says why it reached.
             yield from self._saying.upto()
@@ -1216,7 +1231,20 @@ class AcpSession(SessionBase):
                     "\n".join(said),
                     str(answered),
                 )
-            why = str(cast("dict[str, Any]", answered).get("stopReason") or "")
+            from hmz.coganchor.agents.usage import ADAPTERS
+
+            response = cast("dict[str,Any]", answered)
+            adapter = ADAPTERS.get(self._provider_name)
+            if adapter and self._id:
+                usage = response.get("usage")
+                with contextlib.suppress(OSError, ValueError):
+                    adapter.record(
+                        self._id,
+                        cast("dict[str,Any]", usage) if isinstance(usage, dict) else {},
+                        self._context_usage,
+                        compact=self._compact_available,
+                    )
+            why = str(response.get("stopReason") or "")
             if why not in _ANSWERED:
                 raise Failed(
                     1,

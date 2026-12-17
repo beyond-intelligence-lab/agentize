@@ -13,6 +13,16 @@ hmz-graph - record research visits and publish verified work
 
 *hmz graph show* _GRAPH_
 
+*hmz graph explore* _GRAPH_ _AGENT_ _MESSAGE_ *--steps* _N_
+
+*hmz graph status* _GRAPH_
+
+*hmz graph console* _GRAPH_ [*--agent* _AGENT_]
+
+*hmz graph steer* _GRAPH_ _MESSAGE_
+
+*hmz graph decide* _GRAPH_ _EDGE_ _DECISION_ _REASON_
+
 *hmz graph history* _GRAPH_
 
 *hmz graph observe* _GRAPH_ _AGENT_ _MESSAGE_ [*--chat* _CHAT_] [*--watch*]
@@ -41,11 +51,30 @@ hmz-graph - record research visits and publish verified work
 
 *hmz graph publish* _GRAPH_ _VISIT_
 
-*hmz graph pause* _GRAPH_
+*hmz graph pause* _GRAPH_ [*--visit* _VISIT_]
 
-*hmz graph resume* _GRAPH_
+*hmz graph resume* _GRAPH_ [*--visit* _VISIT_]
 
 # DESCRIPTION
+
+console is a local line-oriented session with A. Natural language reads
+graph state and can propose explore, steer, edge, decide, pause, resume,
+answer, resolve and publish. Only a separate yes confirms a displayed
+write plan. Plans run in order and stop on error without rollback.
+Background reports are read-only: after five seconds idle, human decisions
+precede failures and blocked decisions, then progress, FIFO within a class.
+Console input takes precedence. Exit with /quit or EOF. /usage reports
+native cumulative counters by session and totals across console, exploration
+plans, decisions and jobs. Context occupancy is separate. Missing provider
+data is not zero; A fallback estimates (UTF-8 bytes divided by three,
+rounded up per message) are separate from native usage and billing.
+Copilot and Codex retain separate foreground and background chats per
+graph and agent. Auto-compaction follows the harness settings regardless
+of metering. /compact uses the native command (requires advertisement for ACP).
+Other agents use local excerpts at 8192 estimated retained tokens or /compact.
+Copilot and Codex exploration reuse the planning chat for this graph and agent;
+work, independent verification and decision chats remain isolated.
+With --json emit one object per output with a text field.
 
 GRAPH is a daemon-local name of 1-64 ASCII letters, digits, underscores or
 hyphens. init uses the committed HEAD of an existing local repository root
@@ -108,7 +137,30 @@ on the same candidate, not a new snapshot. run can schedule that continuation.
 recover marks an orphaned running job failed only after its chat is known
 to have stopped; never retries it. show includes feedback and questions.
 
+explore returns a run ID and status immediately. One exploration per graph
+runs in the local daemon for at most N conductor turns. Each turn can
+propose an edge, decide an unclaimed edge, create a visit, queue work or
+verification using the same agent specification, wait for change or finish.
+The first visit may be a root; subsequent autonomous visits require a
+selected edge. Publication remains manual. Independent assignments may
+overlap; pending decisions block only their visit. Outstanding assignments
+drain before termination. Paused or blocked queued work waits for release.
+An interrupted daemon does not replay assignments. Inspect before restarting.
+
+status returns revision, paused, run, nodes, visits, edges, jobs, questions
+and queue. Nodes group visits by name. steer records human guidance for
+the active run and invalidates an outstanding plan. decide records selected,
+deferred or rejected with a reason, overriding B for future traversal
+without undoing existing visits. Both wake a waiting conductor.
+
 # OPTIONS
+
+*--agent* _AGENT_
+	Console agent and default conductor (copilot-rsi/gpt-6.1-sol).
+
+*--visit* _VISIT_
+	Restrict pause or resume to this visit and branches reached via its
+	edges. Nested pauses remain independent. Does not abort running turns.
 
 *--steps* _N_
 	Positive conductor turn limit, at most 100.
@@ -165,6 +217,9 @@ As in *hmz*(1).
 As in *hmz*(1).
 
 # FILES
+
+Console memory, estimated totals, cursor and pending reports persist in
+the local state directory under hmz/console/GRAPH.json (console.schema.json).
 
 The graph branch holds shared code, docs/ and tools/. Detached worktrees
 are kept in .hmz-graph-GRAPH beside REPO. History is kept under the

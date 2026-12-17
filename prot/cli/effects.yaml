@@ -52,6 +52,8 @@ filesystem:
     - ssh:{route:tmp}/hmz-{uid}/daemon.json
     - ssh:{route:tmp}/humanize-{uid}/daemon.json
   write:
+    - ${XDG_STATE_HOME}/hmz/console/*.json
+    - ${XDG_STATE_HOME}/hmz/console/.*.new
     - ${XDG_STATE_HOME}/hmz/migration.json
     - ${XDG_STATE_HOME}/hmz/.migration.json.*.new
     - "{migration:target}/**"  # verified copy at its destination
@@ -68,6 +70,9 @@ filesystem:
     - ${XDG_CONFIG_HOME}/systemd/user/hmz-daemon.service
     - ${SSLKEYLOGFILE}  # where it is set: the TLS secrets of a p2p route's media, appended by Python's ssl
   create:
+    - ${XDG_STATE_HOME}/hmz/console/
+    - ${XDG_STATE_HOME}/hmz/console/*.json
+    - ${XDG_STATE_HOME}/hmz/console/.*.new
     - ${XDG_STATE_HOME}/hmz/migration.json
     - ${XDG_STATE_HOME}/hmz/.migration.json.*.new
     - ${XDG_STATE_HOME}/hmz/.migration.lock
@@ -88,6 +93,7 @@ filesystem:
     - ${XDG_CONFIG_HOME}/systemd/user/hmz-daemon.service
     - ${SSLKEYLOGFILE}
   delete:
+    - ${XDG_STATE_HOME}/hmz/console/.*.new
     - ${XDG_STATE_HOME}/hmz/.migration.json.*.new
     - "{migration:target-parent}/.hmz-migrate-*/**"
     - "{migration:eligible-source}/**"  # only after the separate cleanup consent

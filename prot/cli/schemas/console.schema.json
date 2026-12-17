@@ -1,0 +1,14 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "type":"object",
+  "required":["cursor","pending","memory","usage","compactions"],
+  "additionalProperties":false,
+  "properties":{
+    "sessions":{"type":"object","additionalProperties":{"type":"string"}},
+    "cursor":{"type":"integer","minimum":0},
+    "pending":{"type":"array","items":{"type":"array","prefixItems":[{"enum":[0,1,2]},{"type":"integer"},{"type":"string"}],"minItems":3,"maxItems":3}},
+    "memory":{"type":"array","items":{"type":"string"}},
+    "usage":{"type":"object","additionalProperties":{"type":"integer","minimum":0}},
+    "compactions":{"type":"integer","minimum":0}
+  }
+}

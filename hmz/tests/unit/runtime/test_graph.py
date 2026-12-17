@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import pytest
 
-from hmz.runtime.graph import Event, admit, project, verdict
+from hmz.runtime.graph import Event, admit, overview, project, verdict
 from hmz.runtime.graph_pool import Pool, profile
 
 
@@ -41,6 +41,29 @@ def test_exclusive_gpu_and_drift(
         lib.write_text("updated")
         with pytest.raises(ValueError, match="changed"):
             pool.acquire("retry", spec)
+
+
+def test_nested_branch_holds_and_interrupted_queue() -> None:
+    events: list[Event] = []
+
+    def record(kind: str, **data: str) -> None:
+        events.append({"seq": len(events) + 1, "kind": kind, "data": data})
+
+    record("init")
+    record("visit", visit="V1", node="N")
+    record("edge", edge="E1", source="V1", decision="deferred")
+    record("edge", edge="E2", source="E1", decision="selected")
+    record("visit", visit="V2", node="N", via="E2")
+    record("pause", visit="V1")
+    assert project(events)["visits"]["V2"]["held"] == "V1"
+    record("pause", visit="V2")
+    record("resume", visit="V1")
+    assert project(events)["visits"]["V2"]["held"] == "V2"
+    record("explore", run="R8", status="running")
+    record("queued", id="T9", visit="V2")
+    state = overview(events, project(events), live=False)
+    assert state["nodes"] == {"N": ["V1", "V2"]}
+    assert state["run"]["status"] == state["queue"]["T9"]["status"] == "interrupted"
 
 
 def test_concurrency_and_replay() -> None:

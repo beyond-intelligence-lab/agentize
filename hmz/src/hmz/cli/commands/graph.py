@@ -6,6 +6,7 @@ import json
 import time
 from typing import TYPE_CHECKING, Any, cast
 
+from hmz.cli import graph_console
 from hmz.cli.tree import Arg, Command, Example, Field
 
 _MAX_STEPS = 100
@@ -179,6 +180,10 @@ def _step(
 
 
 _args = {
+    "explore": ("agent", "message", "steps"),
+    "steer": ("message",),
+    "status": (),
+    "decide": ("edge", "decision", "reason"),
     "feedback": ("policy", "conductor"),
     "answer": ("question", "reply"),
     "questions": (),
@@ -193,10 +198,14 @@ _args = {
     "work": ("visit", "agent", "task", "lock"),
     "verify": ("visit", "agent", "task"),
     "publish": ("visit",),
-    "pause": (),
-    "resume": (),
+    "pause": ("visit",),
+    "resume": ("visit",),
 }
 _examples = {
+    "explore": 'claude/sonnet "Explore alternatives" --steps 8',
+    "steer": '"Focus on memory traffic"',
+    "decide": 'E1 selected "Prioritize latency"',
+    "status": "",
     "feedback": "b-only",
     "answer": 'Q1 "Use FP32"',
     "questions": "",
@@ -215,6 +224,10 @@ _examples = {
     "resume": "",
 }
 _summary = {
+    "explore": "start bounded exploration in the daemon",
+    "steer": "guide the active exploration",
+    "decide": "choose a path for future visits",
+    "status": "inspect exploration and pending work",
     "feedback": "set the decision route",
     "answer": "answer a pending user decision",
     "questions": "list unresolved decisions",
@@ -235,6 +248,10 @@ _summary = {
 
 
 _fields = {
+    "explore": "run status",
+    "steer": "run message",
+    "decide": "edge decision reason by",
+    "status": "revision paused run nodes visits edges jobs questions queue",
     "feedback": "policy conductor",
     "answer": "question reply by",
     "questions": "questions",
@@ -253,6 +270,8 @@ _fields = {
     "resume": "paused",
 }
 _types = {
+    "nodes": "object",
+    "queue": "object",
     "questions": "object",
     "feedback": "object",
     "profile": "object",
@@ -265,7 +284,17 @@ _types = {
 }
 
 
-def _arg(name: str) -> Arg:
+def _arg(name: str, op: str = "") -> Arg:
+    if name == "visit" and op in {"pause", "resume"}:
+        return Arg(("--visit",), "scope to this branch", metavar="VISIT")
+    if name == "steps":
+        return Arg(
+            ("--steps",),
+            "maximum conductor turns",
+            kind=int,
+            required=True,
+            metavar="N",
+        )
     if name in {"after", "conductor"}:
         return Arg(
             (f"--{name}",),
@@ -369,6 +398,28 @@ COMMANDS = (
         "graph",
         "manage research visits and verified results",
         commands=(
+            Command(
+                "console",
+                "talk to A and guide research",
+                args=(
+                    _arg("graph"),
+                    Arg(("--agent",), "console agent", metavar="AGENT"),
+                ),
+                examples=(Example("hmz graph console demo", "open the graph console"),),
+                prints="Console replies, one text object per JSON line.",
+                output=(Field("text", "string", "console output"),),
+                methods=(
+                    "graph.show",
+                    "graph.status",
+                    "graph.history",
+                    "chat.start",
+                    "chat.get",
+                    "chat.say",
+                    "epic.attach",
+                    *(f"graph.{op}" for op in graph_console.TOOLS),
+                ),
+                run=graph_console.run,
+            ),
             _role_command("observe"),
             _role_command("direct"),
             _role_command("run"),
@@ -376,7 +427,7 @@ COMMANDS = (
                 Command(
                     op,
                     _summary[op],
-                    args=tuple(_arg(name) for name in ("graph", *names)),
+                    args=tuple(_arg(name, op) for name in ("graph", *names)),
                     examples=(
                         Example(
                             f"hmz graph {op} demo {_examples[op]}".rstrip(),
@@ -387,7 +438,13 @@ COMMANDS = (
                     methods=(f"graph.{op}",),
                     run=_run,
                     output=tuple(
-                        Field(key, _types.get(key, "string"), key)
+                        Field(
+                            key,
+                            "object"
+                            if op == "status" and key == "run"
+                            else _types.get(key, "string"),
+                            key,
+                        )
                         for key in _fields[op].split()
                     ),
                 )

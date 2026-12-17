@@ -9198,6 +9198,261 @@
       "x-hmz-writes": true
     },
     {
+      "name": "graph.explore",
+      "summary": "Start one daemon-local bounded exploration per graph.",
+      "description": "Start one daemon-local bounded exploration per graph. Returns run ID and status. Queue independent work/verify, grow selected paths, never publish. Wait on events; no automatic replay after daemon interruption. Unknown graph, invalid input or conflicting state: 400.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "graph",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "agent",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "message",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "steps",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        {
+          "name": "idem",
+          "schema": {
+            "$ref": "#/components/schemas/Idem"
+          }
+        }
+      ],
+      "result": {
+        "name": "explore",
+        "schema": {
+          "type": "object"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidRequest"
+        },
+        {
+          "$ref": "#/components/errors/InvalidParams"
+        },
+        {
+          "$ref": "#/components/errors/InternalError"
+        },
+        {
+          "$ref": "#/components/errors/Cancelled"
+        },
+        {
+          "$ref": "#/components/errors/TooLarge"
+        },
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/Refused"
+        }
+      ],
+      "x-hmz-reach": {
+        "scope": "never"
+      },
+      "x-hmz-writes": true
+    },
+    {
+      "name": "graph.status",
+      "summary": "Return revision, paused, run (including status and step count), nodes grouped by name, visits, edges, jobs, questions and queue.",
+      "description": "Return revision, paused, run (including status and step count), nodes grouped by name, visits, edges, jobs, questions and queue. Interrupted runs require inspection. Unknown graph, invalid input or conflicting state: 400.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "graph",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "result": {
+        "name": "status",
+        "schema": {
+          "type": "object"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidRequest"
+        },
+        {
+          "$ref": "#/components/errors/InvalidParams"
+        },
+        {
+          "$ref": "#/components/errors/InternalError"
+        },
+        {
+          "$ref": "#/components/errors/Cancelled"
+        },
+        {
+          "$ref": "#/components/errors/TooLarge"
+        }
+      ],
+      "x-hmz-reach": {
+        "scope": "never"
+      },
+      "x-hmz-writes": false
+    },
+    {
+      "name": "graph.steer",
+      "summary": "Append human guidance to an active run and invalidate outstanding planning.",
+      "description": "Append human guidance to an active run and invalidate outstanding planning. Returns run and message. Unknown graph, invalid input or conflicting state: 400.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "graph",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "message",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "idem",
+          "schema": {
+            "$ref": "#/components/schemas/Idem"
+          }
+        }
+      ],
+      "result": {
+        "name": "steer",
+        "schema": {
+          "type": "object"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidRequest"
+        },
+        {
+          "$ref": "#/components/errors/InvalidParams"
+        },
+        {
+          "$ref": "#/components/errors/InternalError"
+        },
+        {
+          "$ref": "#/components/errors/Cancelled"
+        },
+        {
+          "$ref": "#/components/errors/TooLarge"
+        },
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/Refused"
+        }
+      ],
+      "x-hmz-reach": {
+        "scope": "never"
+      },
+      "x-hmz-writes": true
+    },
+    {
+      "name": "graph.decide",
+      "summary": "Set selected, deferred or rejected for future traversals.",
+      "description": "Set selected, deferred or rejected for future traversals. Human choice takes precedence over B. Returns edge, decision, reason and by. Unknown graph, invalid input or conflicting state: 400.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "graph",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "edge",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "decision",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "reason",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "idem",
+          "schema": {
+            "$ref": "#/components/schemas/Idem"
+          }
+        }
+      ],
+      "result": {
+        "name": "decide",
+        "schema": {
+          "type": "object"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidRequest"
+        },
+        {
+          "$ref": "#/components/errors/InvalidParams"
+        },
+        {
+          "$ref": "#/components/errors/InternalError"
+        },
+        {
+          "$ref": "#/components/errors/Cancelled"
+        },
+        {
+          "$ref": "#/components/errors/TooLarge"
+        },
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/Refused"
+        }
+      ],
+      "x-hmz-reach": {
+        "scope": "never"
+      },
+      "x-hmz-writes": true
+    },
+    {
       "name": "graph.init",
       "summary": "Bind a repository root (absolute, absent or empty for a new one) and create local hmz/GRAPH from HEAD.",
       "description": "Bind a repository root (absolute, absent or empty for a new one) and create local hmz/GRAPH from HEAD. Returns repo, branch, base. Graph names match [A-Za-z0-9_-]{1,64}. Invalid inputs, graph state or Git operation: 400. Chat errors as chat.start.",
@@ -9303,7 +9558,7 @@
     {
       "name": "graph.history",
       "summary": "Read events in order as events (graph-event.schema.json).",
-      "description": "Read events in order as events (graph-event.schema.json). Graph names match [A-Za-z0-9_-]{1,64}. Invalid inputs, graph state or Git operation: 400. Chat errors as chat.start.",
+      "description": "Read events in order as events (graph-event.schema.json). With since, return up to 128 events strictly after that sequence. Graph names match [A-Za-z0-9_-]{1,64}. Invalid inputs, graph state or Git operation: 400. Chat errors as chat.start.",
       "paramStructure": "by-name",
       "params": [
         {
@@ -9312,7 +9567,8 @@
           "schema": {
             "type": "string"
           }
-        }
+        },
+        {"name":"since","schema":{"type":"integer","minimum":0}}
       ],
       "result": {
         "name": "history",
@@ -9738,12 +9994,18 @@
     {
       "name": "graph.pause",
       "summary": "Block visits, work, verify and publish without stopping open turns.",
-      "description": "Block visits, work, verify and publish without stopping open turns. Returns paused. Graph names match [A-Za-z0-9_-]{1,64}. Invalid inputs, graph state or Git operation: 400. Chat errors as chat.start.",
+      "description": "Block visits, work, verify and publish without stopping open turns. Returns paused. Graph names match [A-Za-z0-9_-]{1,64}. Invalid inputs, graph state or Git operation: 400. Chat errors as chat.start. Optional visit scopes control to that visit and its edge descendants, without cancelling open turns.",
       "paramStructure": "by-name",
       "params": [
         {
           "name": "graph",
           "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "visit",
           "schema": {
             "type": "string"
           }
@@ -9792,12 +10054,18 @@
     {
       "name": "graph.resume",
       "summary": "Lift pause.",
-      "description": "Lift pause. Returns paused. Graph names match [A-Za-z0-9_-]{1,64}. Invalid inputs, graph state or Git operation: 400. Chat errors as chat.start.",
+      "description": "Lift pause. Returns paused. Graph names match [A-Za-z0-9_-]{1,64}. Invalid inputs, graph state or Git operation: 400. Chat errors as chat.start. Optional visit scopes control to that visit and its edge descendants, without cancelling open turns.",
       "paramStructure": "by-name",
       "params": [
         {
           "name": "graph",
           "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "visit",
           "schema": {
             "type": "string"
           }

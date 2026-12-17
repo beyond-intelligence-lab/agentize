@@ -9,6 +9,7 @@ unit: coganchor
 
 filesystem:
   read:
+    - ${XDG_STATE_HOME}/hmz/usage/*.json
     - ${XDG_STATE_HOME}/hmz/shadows/**
     - "{shelf}/*/coganchor"  # the builds beside this program, copied to other machines
     - ${XDG_CACHE_HOME}/hmz/  # on a target: find checks who may write the cache where required and looks for old builds to sweep
@@ -52,6 +53,8 @@ filesystem:
     - ${TMPDIR}/hmz-ssh-{uid}/  # the same
     - /tmp/hmz-ssh-{uid}/  # the same
   write:
+    - ${XDG_STATE_HOME}/hmz/usage/*.json
+    - ${XDG_STATE_HOME}/hmz/usage/.*.new
     - ${XDG_STATE_HOME}/hmz/shadows/*.json
     - ${XDG_STATE_HOME}/hmz/shadows/*.journal
     - ${XDG_STATE_HOME}/hmz/shadows/*.live
@@ -102,6 +105,9 @@ filesystem:
     - "{client:exports}/**"  # an anchor's writes, by atomic replacement
     - /proc/self/fd/*  # an anchor's mode change, Linux: made through the descriptor it holds of the export's entry, which no link can redirect
   create:
+    - ${XDG_STATE_HOME}/hmz/usage/
+    - ${XDG_STATE_HOME}/hmz/usage/*.json
+    - ${XDG_STATE_HOME}/hmz/usage/.*.new
     - "${XDG_CONFIG_HOME}/hmz/"  # bubblewrap mount point for settings, mode 0700
     - "${XDG_DATA_HOME}/hmz/"  # likewise for accounts, daemon secrets and runs
     - ${XDG_STATE_HOME}/hmz/  # bubblewrap covers future state files with one directory
@@ -173,6 +179,7 @@ filesystem:
     - "{target:cache}/coganchor-*.hmz-*"  # an exec:// target's `cache`
     - "{client:exports}/**"  # an anchor's `fs.mkdir`, `fs.symlink` and `fs.link`; a file a write or S3 lands where none was, and the directories made above it; an S3 directory object
   delete:
+    - ${XDG_STATE_HOME}/hmz/usage/.*.new
     - ${XDG_CACHE_HOME}/hmz/coganchor-*  # untouched for more than 14 days
     - /tmp/hmz/coganchor-*
     - /tmp/hmz-*/coganchor-*

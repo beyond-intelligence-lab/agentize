@@ -1,8 +1,10 @@
 """Research from CLI to a real daemon, a local Git branch and stand-in agents."""
 
+import io
 import json
 import shutil
 import subprocess
+import time
 from pathlib import Path
 from typing import Any
 
@@ -32,6 +34,15 @@ def test_graph(
         return "HMZ_ASK: " + said.splitlines()[0][4:]
     if said.startswith("Graph decision"):
         return "ABSTAIN" if "unknown" in said else "HMZ_ANSWER: FP32"
+    if said.startswith("Graph console A"):
+        return json.dumps({"text":"confirm","actions":[{"op":"pause","params":{}}]})
+    if said.startswith("Graph exploration"):
+        view = json.loads(said.split("State:\\n")[1])
+        if not view["run"]["guidance"]:
+            return '{"op":"wait"}'
+        if not view["queue"]:
+            return '{"op":"work","params":{"visit":"V5","task":"hello"}}'
+        return '{"op":"done"}'
     if said.startswith("Graph conductor") and "Choose one action" in said:
         if "extra" in said:
             return '{"op":"done"}'
@@ -139,6 +150,42 @@ def test_graph(
     resumed = run("verify", "V3", AGENT, "check docs")
     assert resumed["candidate"] == pending["candidate"]
     assert resumed["status"] == "verified"
+    edge = run("edge", "V3", "next", "candidate", "deferred")["edge"]
+    run("decide", edge, "selected", "measure")
+    run("visit", "next", "new path", "--via", edge)
+    run("pause", "--visit", "V3")
+    assert run("status")["visits"]["V5"]["held"] == "V3"
+    run("work", "V5", AGENT, "hello", refused=True)
+    run("resume", "--visit", "V3")
+    run("explore", AGENT, "await guidance", "--steps", "5")
+
+    def until(field: str, value: object) -> Any:
+        deadline = time.monotonic() + 25
+        while True:
+            state = run("status")
+            if state["run"].get(field) == value:
+                return state
+            assert time.monotonic() < deadline, state["run"]
+            time.sleep(0.1)
+
+    until("steps", 1)
+    run("explore", AGENT, "duplicate", "--steps", "1", refused=True)
+    run("steer", "continue V5")
+    final = until("status", "done")
+    assert final["nodes"]["next"] == ["V5"]
+    assert [t["status"] for t in final["queue"].values()] == ["worked"]
+    assert final["visits"]["V4"]["status"] == "waiting"
+
+    def console(lines: str) -> str:
+        monkeypatch.setattr("sys.stdin", io.StringIO(lines))
+        assert cli.main(["graph", "console", "demo", "--agent", AGENT]) == 0
+        return capsys.readouterr().out
+
+    assert "Cancelled" in console("pause now\nno\n/quit\n")
+    assert not run("status")["paused"]
+    assert "foreground_input" in console("pause now\nyes\n/usage\n/quit\n")
+    assert run("status")["paused"]
+    assert "foreground_output" in console("/usage\n/quit\n")
 
 
 def test_existing_repository(

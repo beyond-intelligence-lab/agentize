@@ -108,6 +108,17 @@ Agents run with approvals bypassed, so start in a scratch repository. The
 
 ### Local research graphs
 
+Open `hmz graph console GRAPH` for an existing local graph (default agent
+`copilot-rsi/gpt-6.1-sol`, override with `--agent`). Ask A about the graph
+or tell it to guide B. Review proposed writes and type `yes` to execute.
+After five idle seconds the terminal reports human questions, failures,
+then progress. `/usage` distinguishes native Copilot counters, context
+occupancy and fallback estimates. Copilot and Codex keep separate A chats
+and a planning chat per graph and agent. Their own harness settings govern
+auto-compaction, even without counters. `/compact` requests native foreground
+compaction. Other agents use local excerpts at 8192 estimated retained tokens.
+`/quit` leaves B running. Local memory and pending notices survive exit.
+
 Use `hmz graph` on a machine with Git and CogAnchor. Each visit has a detached
 worktree. Work and verification use separate chats; verification reads a frozen
 commit, not the worker's live directory. The graph branch shares code, `docs/`
@@ -154,6 +165,23 @@ changes every two seconds and calls the observer only on a new revision.
 `hmz graph run "$graph" "$agent" "Improve the baseline" --steps 6`
 authorizes up to six conductor turns, including verified publication.
 Require published prerequisites with `visit ... --after V1,V2`.
+
+For asynchronous exploration use the local daemon instead of `run`:
+
+```sh
+hmz graph explore "$graph" "$agent" "Propose two paths from V1, then wait for my choice" --steps 12
+hmz graph status "$graph" --json
+hmz graph decide "$graph" E1 selected "Try this path first"
+hmz graph steer "$graph" "Follow E1, measure the result, verify and finish"
+```
+
+Use actual edge IDs from `status`. `explore` returns immediately. Only the
+conductor and observer are specialized; queued jobs use the same agent spec
+in fresh sessions. The turn limit counts conductor calls, not job calls.
+`pause GRAPH --visit V2` holds that branch without interrupting open turns;
+`resume GRAPH --visit V2` releases it. `status` needs no model. A stopped
+daemon leaves interrupted runs for inspection, not automatic replay.
+Publication is manual: check `verified` and use `hmz graph publish GRAPH VISIT`.
 
 Workers and verifiers can reply `HMZ_ASK: ...` to release resources and
 request a decision. `hmz graph feedback "$graph" b-only --conductor "$agent"`

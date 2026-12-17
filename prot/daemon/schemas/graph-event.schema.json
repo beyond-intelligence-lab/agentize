@@ -8,7 +8,7 @@
   "properties": {
     "seq": {"type":"integer", "minimum":1},
     "at": {"type":"number", "description":"Unix seconds"},
-    "kind": {"enum":["init","configure","visit","edge","pause","resume","started","chat","finished","failed","published","feedback","question","decision","escalated","blocked"]},
+    "kind": {"enum":["init","configure","visit","edge","pause","resume","started","chat","finished","failed","published","feedback","question","decision","escalated","blocked","explore","steer","decide","plan","queued","settled","ended"]},
     "data": {"type":"object", "additionalProperties":{"type":"string"}}
   }
 }
