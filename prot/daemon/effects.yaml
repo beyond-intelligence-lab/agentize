@@ -20,6 +20,10 @@ unit: daemon
 
 filesystem:
   read:
+    - "{graph:cuda}/**"  # toolkit selected by graph.configure
+    - "{graph:python}/**"  # Python environment selected by graph.configure
+    - "{graph:repo-parent}/.hmz-graph-{graph:name}/**"  # detached worktrees beside the input
+    - "{graph:repo}/**"  # local repository root bound by graph.init
     - "{route:tmpdir}/hmz-login.*"
     - /bin/env  # serve locates the system env utility before querying the login shell
     - /usr/bin/env
@@ -64,6 +68,8 @@ filesystem:
     - ${TMPDIR}/hmz-ssh-{uid}/  # the same
     - /tmp/hmz-ssh-{uid}/  # the same
   write:
+    - "{graph:repo-parent}/.hmz-graph-{graph:name}/**"
+    - "{graph:repo}/**"
     - "{route:tmpdir}/hmz-login.*"
     - ${XDG_CONFIG_HOME}/hmz/settings.toml
     - ${XDG_DATA_HOME}/hmz/**
@@ -82,6 +88,9 @@ filesystem:
     - ${XDG_CACHE_HOME}/uv/**  # by `uv`: its own cache, and the builds of sdists it makes there
     - "{harness:home}/{harness:kept-paths}"  # a session forked or carried on, not kept in an epic
   create:
+    - "{graph:repo-parent}/.hmz-graph-{graph:name}/**"
+    - "{graph:repo}/"
+    - "{graph:repo}/**"
     - "{route:tmpdir}/hmz-login.*"
     - ${XDG_CONFIG_HOME}/hmz/**
     - ${XDG_DATA_HOME}/hmz/**
@@ -100,6 +109,8 @@ filesystem:
     - "{env:path:ancestor}/"  # each directory missing above it, made by mkdir -p
     - "{env:path:parent}/.*.hmz-tmp"  # the temporary beside it
   delete:
+    - "{graph:repo-parent}/.hmz-graph-{graph:name}/**"
+    - "{graph:repo}/.git/**"  # Git lock files
     - "{route:tmpdir}/hmz-login.*"
     - "{env:path:parent}/.*.hmz-tmp"  # that temporary, where it could not be renamed over the file
     - "{env:path}"  # a file, link or directory a person removes, or moves elsewhere, in its panels
@@ -150,6 +161,8 @@ network:
 
 env:
   read:
+    - GITHUB_COPILOT_TOKEN
+    - COPILOT_GITHUB_TOKEN
     - HUMANIZE_HOME
     - XDG_CONFIG_HOME
     - XDG_DATA_HOME
@@ -165,6 +178,7 @@ env:
     - "{login:variable}"  # the exports of the user's login shell, locally or on a stdio destination
     - UV_TOOL_BIN_DIR
     - CUDA_VISIBLE_DEVICES
+    - LD_LIBRARY_PATH
     - WSL_DISTRO_NAME
     - DOCKER_HOST
     - GIT_SSH_COMMAND
@@ -190,6 +204,15 @@ env:
     - "{account:variables}"  # set from the account; every other of its kind removed
     - "{harness:home-var}"  # each harness's home variable, as its driver's profile names it, pointed at a virtual home
     - GIT_TERMINAL_PROMPT
+    - GIT_CONFIG_NOSYSTEM
+    - NVIDIA_TF32_OVERRIDE
+    - CUDA_VISIBLE_DEVICES
+    - CUDA_HOME
+    - LD_LIBRARY_PATH
+    - VIRTUAL_ENV
+    - OMP_NUM_THREADS
+    - COPILOT_GITHUB_TOKEN
+    - GIT_CONFIG_GLOBAL
     - GIT_SSH_COMMAND
     - GIT_OPTIONAL_LOCKS
     - GIT_PAGER

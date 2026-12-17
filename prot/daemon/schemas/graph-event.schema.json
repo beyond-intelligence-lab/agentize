@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:humanize:graph-event",
+  "title": "Graph history event, in sequence starting at one within a graph",
+  "type": "object",
+  "required": ["seq", "at", "kind", "data"],
+  "additionalProperties": false,
+  "properties": {
+    "seq": {"type":"integer", "minimum":1},
+    "at": {"type":"number", "description":"Unix seconds"},
+    "kind": {"enum":["init","configure","visit","edge","pause","resume","started","chat","finished","failed","published","feedback","question","decision","escalated","blocked"]},
+    "data": {"type":"object", "additionalProperties":{"type":"string"}}
+  }
+}

@@ -8871,6 +8871,979 @@
       "x-hmz-writes": false
     },
     {
+      "name": "graph.configure",
+      "summary": "Pin the environment of a graph before its first job.",
+      "description": "Replace the profile. Absolute python and cuda roots; gpu index or UUID pinned to UUID; cuda requires gpu and disables TF32. Positive CPU count and RAM MiB default 1 and 512, GPU free MiB vram defaults 0. 400 invalid or unavailable configuration or jobs already exist. Each work and verify reserves these resources on this daemon, refuses busy or changed resources (400), and reads prompts/<role>.md, docs/memory.md (8192 UTF-8 bytes each) and up to 64 tool names from the visit base. Job history records the resolved task, base and fingerprint.",
+      "paramStructure": "by-name",
+      "params": [
+        {"name":"graph","required":true,"schema":{"type":"string"}},
+        {"name":"cuda","schema":{"type":"string"}},
+        {"name":"gpu","schema":{"type":"string"}},
+        {"name":"vram","schema":{"type":"string"}},
+        {"name":"cpu","schema":{"type":"string"}},
+        {"name":"ram","schema":{"type":"string"}},
+        {"name":"python","schema":{"type":"string"}},
+        {"name":"idem","schema":{"$ref":"#/components/schemas/Idem"}}
+      ],
+      "result": {"name":"configure","schema":{"type":"object","required":["profile"],"properties":{"profile":{"type":"object","additionalProperties":{"type":"string"}}}}},
+      "errors": [
+        {"$ref":"#/components/errors/InvalidRequest"},
+        {"$ref":"#/components/errors/InvalidParams"},
+        {"$ref":"#/components/errors/InternalError"},
+        {"$ref":"#/components/errors/Cancelled"},
+        {"$ref":"#/components/errors/TooLarge"},
+        {"$ref":"#/components/errors/Refused"}
+      ],
+      "x-hmz-reach":{"scope":"never"},
+      "x-hmz-writes":true
+    },
+    {
+      "name": "graph.feedback",
+      "summary": "Set policy user, b-first or b-only (default), and optional decision agent for future questions.",
+      "description": "Set policy user, b-first or b-only (default), and optional decision agent for future questions. Returns policy and conductor. Unknown graph, invalid input or conflicting state: 400.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "graph",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "policy",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "conductor",
+          "required": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "idem",
+          "schema": {
+            "$ref": "#/components/schemas/Idem"
+          }
+        }
+      ],
+      "result": {
+        "name": "feedback",
+        "schema": {
+          "type": "object"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidRequest"
+        },
+        {
+          "$ref": "#/components/errors/InvalidParams"
+        },
+        {
+          "$ref": "#/components/errors/InternalError"
+        },
+        {
+          "$ref": "#/components/errors/Cancelled"
+        },
+        {
+          "$ref": "#/components/errors/TooLarge"
+        },
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/Refused"
+        }
+      ],
+      "x-hmz-reach": {
+        "scope": "never"
+      },
+      "x-hmz-writes": true
+    },
+    {
+      "name": "graph.questions",
+      "summary": "Return questions keyed by ID pending a decision.",
+      "description": "Return questions keyed by ID pending a decision. Unknown graph, invalid input or conflicting state: 400.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "graph",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "result": {
+        "name": "questions",
+        "schema": {
+          "type": "object"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidRequest"
+        },
+        {
+          "$ref": "#/components/errors/InvalidParams"
+        },
+        {
+          "$ref": "#/components/errors/InternalError"
+        },
+        {
+          "$ref": "#/components/errors/Cancelled"
+        },
+        {
+          "$ref": "#/components/errors/TooLarge"
+        }
+      ],
+      "x-hmz-reach": {
+        "scope": "never"
+      },
+      "x-hmz-writes": false
+    },
+    {
+      "name": "graph.answer",
+      "summary": "Record a nonempty human reply to a pending user question.",
+      "description": "Record a nonempty human reply to a pending user question. Returns question, reply, by. Unknown graph, invalid input or conflicting state: 400.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "graph",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "question",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "reply",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "idem",
+          "schema": {
+            "$ref": "#/components/schemas/Idem"
+          }
+        }
+      ],
+      "result": {
+        "name": "answer",
+        "schema": {
+          "type": "object"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidRequest"
+        },
+        {
+          "$ref": "#/components/errors/InvalidParams"
+        },
+        {
+          "$ref": "#/components/errors/InternalError"
+        },
+        {
+          "$ref": "#/components/errors/Cancelled"
+        },
+        {
+          "$ref": "#/components/errors/TooLarge"
+        },
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/Refused"
+        }
+      ],
+      "x-hmz-reach": {
+        "scope": "never"
+      },
+      "x-hmz-writes": true
+    },
+    {
+      "name": "graph.resolve",
+      "summary": "Retry a pending B question in a fresh read-only chat.",
+      "description": "Retry a pending B question in a fresh read-only chat. Returns question, by and reply when answered; otherwise question and route (user on b-first fallback, B on b-only). Unknown graph, invalid input or conflicting state: 400.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "graph",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "question",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "idem",
+          "schema": {
+            "$ref": "#/components/schemas/Idem"
+          }
+        }
+      ],
+      "result": {
+        "name": "resolve",
+        "schema": {
+          "type": "object"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidRequest"
+        },
+        {
+          "$ref": "#/components/errors/InvalidParams"
+        },
+        {
+          "$ref": "#/components/errors/InternalError"
+        },
+        {
+          "$ref": "#/components/errors/Cancelled"
+        },
+        {
+          "$ref": "#/components/errors/TooLarge"
+        },
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/Refused"
+        }
+      ],
+      "x-hmz-reach": {
+        "scope": "never"
+      },
+      "x-hmz-writes": true
+    },
+    {
+      "name": "graph.recover",
+      "summary": "Mark an orphaned running job failed after its chat stops.",
+      "description": "Mark an orphaned running job failed after its chat stops. Returns job, status, error. Does not replay work. Unknown graph, invalid input or conflicting state: 400.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "graph",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "job",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "idem",
+          "schema": {
+            "$ref": "#/components/schemas/Idem"
+          }
+        }
+      ],
+      "result": {
+        "name": "recover",
+        "schema": {
+          "type": "object"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidRequest"
+        },
+        {
+          "$ref": "#/components/errors/InvalidParams"
+        },
+        {
+          "$ref": "#/components/errors/InternalError"
+        },
+        {
+          "$ref": "#/components/errors/Cancelled"
+        },
+        {
+          "$ref": "#/components/errors/TooLarge"
+        },
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/Refused"
+        }
+      ],
+      "x-hmz-reach": {
+        "scope": "never"
+      },
+      "x-hmz-writes": true
+    },
+    {
+      "name": "graph.init",
+      "summary": "Bind a repository root (absolute, absent or empty for a new one) and create local hmz/GRAPH from HEAD.",
+      "description": "Bind a repository root (absolute, absent or empty for a new one) and create local hmz/GRAPH from HEAD. Returns repo, branch, base. Graph names match [A-Za-z0-9_-]{1,64}. Invalid inputs, graph state or Git operation: 400. Chat errors as chat.start.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "graph",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "repo",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "idem",
+          "schema": {
+            "$ref": "#/components/schemas/Idem"
+          }
+        }
+      ],
+      "result": {
+        "name": "init",
+        "schema": {
+          "type": "object"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidRequest"
+        },
+        {
+          "$ref": "#/components/errors/InvalidParams"
+        },
+        {
+          "$ref": "#/components/errors/InternalError"
+        },
+        {
+          "$ref": "#/components/errors/Cancelled"
+        },
+        {
+          "$ref": "#/components/errors/TooLarge"
+        },
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/Refused"
+        }
+      ],
+      "x-hmz-reach": {
+        "scope": "never"
+      },
+      "x-hmz-writes": true
+    },
+    {
+      "name": "graph.show",
+      "summary": "Read graph state including profile (empty object until configured).",
+      "description": "Read graph state: repo, branch, paused, visits, edges, jobs and revision. Graph names match [A-Za-z0-9_-]{1,64}. Invalid inputs, graph state or Git operation: 400. Chat errors as chat.start. Includes feedback and questions, including decision history.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "graph",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "result": {
+        "name": "show",
+        "schema": {
+          "type": "object"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidRequest"
+        },
+        {
+          "$ref": "#/components/errors/InvalidParams"
+        },
+        {
+          "$ref": "#/components/errors/InternalError"
+        },
+        {
+          "$ref": "#/components/errors/Cancelled"
+        },
+        {
+          "$ref": "#/components/errors/TooLarge"
+        }
+      ],
+      "x-hmz-reach": {
+        "scope": "never"
+      },
+      "x-hmz-writes": false
+    },
+    {
+      "name": "graph.history",
+      "summary": "Read events in order as events (graph-event.schema.json).",
+      "description": "Read events in order as events (graph-event.schema.json). Graph names match [A-Za-z0-9_-]{1,64}. Invalid inputs, graph state or Git operation: 400. Chat errors as chat.start.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "graph",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "result": {
+        "name": "history",
+        "schema": {
+          "type": "object"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidRequest"
+        },
+        {
+          "$ref": "#/components/errors/InvalidParams"
+        },
+        {
+          "$ref": "#/components/errors/InternalError"
+        },
+        {
+          "$ref": "#/components/errors/Cancelled"
+        },
+        {
+          "$ref": "#/components/errors/TooLarge"
+        }
+      ],
+      "x-hmz-reach": {
+        "scope": "never"
+      },
+      "x-hmz-writes": false
+    },
+    {
+      "name": "graph.visit",
+      "summary": "Create a detached worktree visit at the graph tip.",
+      "description": "Create a detached worktree visit at the graph tip. Optional via selects a selected edge to node. Returns visit, node, goal, path, base, via. Graph names match [A-Za-z0-9_-]{1,64}. Invalid inputs, graph state or Git operation: 400. Chat errors as chat.start. after: comma-separated required published visits, checked before checkout.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "graph",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "node",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "goal",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "via",
+          "required": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "after",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "idem",
+          "schema": {
+            "$ref": "#/components/schemas/Idem"
+          }
+        }
+      ],
+      "result": {
+        "name": "visit",
+        "schema": {
+          "type": "object"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidRequest"
+        },
+        {
+          "$ref": "#/components/errors/InvalidParams"
+        },
+        {
+          "$ref": "#/components/errors/InternalError"
+        },
+        {
+          "$ref": "#/components/errors/Cancelled"
+        },
+        {
+          "$ref": "#/components/errors/TooLarge"
+        },
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/Refused"
+        }
+      ],
+      "x-hmz-reach": {
+        "scope": "never"
+      },
+      "x-hmz-writes": true
+    },
+    {
+      "name": "graph.edge",
+      "summary": "Record a selected, deferred or rejected edge from a visit or edge to a node.",
+      "description": "Record a selected, deferred or rejected edge from a visit or edge to a node. Returns edge and inputs. Graph names match [A-Za-z0-9_-]{1,64}. Invalid inputs, graph state or Git operation: 400. Chat errors as chat.start.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "graph",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "source",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "target",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "reason",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "decision",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "idem",
+          "schema": {
+            "$ref": "#/components/schemas/Idem"
+          }
+        }
+      ],
+      "result": {
+        "name": "edge",
+        "schema": {
+          "type": "object"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidRequest"
+        },
+        {
+          "$ref": "#/components/errors/InvalidParams"
+        },
+        {
+          "$ref": "#/components/errors/InternalError"
+        },
+        {
+          "$ref": "#/components/errors/Cancelled"
+        },
+        {
+          "$ref": "#/components/errors/TooLarge"
+        },
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/Refused"
+        }
+      ],
+      "x-hmz-reach": {
+        "scope": "never"
+      },
+      "x-hmz-writes": true
+    },
+    {
+      "name": "graph.work",
+      "summary": "Run an independent chat in the visit and wait.",
+      "description": "Run an independent chat in the visit and wait. Optional lock excludes other holders in this graph. Returns job, visit, status, answer, chat and candidate (empty). Graph names match [A-Za-z0-9_-]{1,64}. Invalid inputs, graph state or Git operation: 400. Chat errors as chat.start. HMZ_ASK: question yields waiting, releases resources and records the question. Optional conductor defaults to job agent unless graph feedback overrides it. User route waits; b-first asks B then escalates on abstention; b-only never escalates. Subsequent tasks receive replies.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "graph",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "visit",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "agent",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "task",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "lock",
+          "required": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "conductor",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "idem",
+          "schema": {
+            "$ref": "#/components/schemas/Idem"
+          }
+        }
+      ],
+      "result": {
+        "name": "work",
+        "schema": {
+          "type": "object"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidRequest"
+        },
+        {
+          "$ref": "#/components/errors/InvalidParams"
+        },
+        {
+          "$ref": "#/components/errors/InternalError"
+        },
+        {
+          "$ref": "#/components/errors/Cancelled"
+        },
+        {
+          "$ref": "#/components/errors/TooLarge"
+        },
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/Refused"
+        }
+      ],
+      "x-hmz-reach": {
+        "scope": "never"
+      },
+      "x-hmz-writes": true
+    },
+    {
+      "name": "graph.verify",
+      "summary": "Snapshot nonignored work and verify in a fresh read-only chat.",
+      "description": "Snapshot nonignored work and verify in a fresh read-only chat. First line PASS <commit> verifies, otherwise rejected. Returns job, visit, status, answer, chat and candidate. Graph names match [A-Za-z0-9_-]{1,64}. Invalid inputs, graph state or Git operation: 400. Chat errors as chat.start. HMZ_ASK: question yields waiting, releases resources and records the question. Optional conductor defaults to job agent unless graph feedback overrides it. User route waits; b-first asks B then escalates on abstention; b-only never escalates. After a reply only verify is admitted for this visit and reuses the exact candidate.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "graph",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "visit",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "agent",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "task",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "conductor",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "idem",
+          "schema": {
+            "$ref": "#/components/schemas/Idem"
+          }
+        }
+      ],
+      "result": {
+        "name": "verify",
+        "schema": {
+          "type": "object"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidRequest"
+        },
+        {
+          "$ref": "#/components/errors/InvalidParams"
+        },
+        {
+          "$ref": "#/components/errors/InternalError"
+        },
+        {
+          "$ref": "#/components/errors/Cancelled"
+        },
+        {
+          "$ref": "#/components/errors/TooLarge"
+        },
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/Refused"
+        }
+      ],
+      "x-hmz-reach": {
+        "scope": "never"
+      },
+      "x-hmz-writes": true
+    },
+    {
+      "name": "graph.publish",
+      "summary": "Advance the unchecked-out graph branch conditionally from the visit base to its verified commit.",
+      "description": "Advance the unchecked-out graph branch conditionally from the visit base to its verified commit. Returns visit and commit. Graph names match [A-Za-z0-9_-]{1,64}. Invalid inputs, graph state or Git operation: 400. Chat errors as chat.start.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "graph",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "visit",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "idem",
+          "schema": {
+            "$ref": "#/components/schemas/Idem"
+          }
+        }
+      ],
+      "result": {
+        "name": "publish",
+        "schema": {
+          "type": "object"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidRequest"
+        },
+        {
+          "$ref": "#/components/errors/InvalidParams"
+        },
+        {
+          "$ref": "#/components/errors/InternalError"
+        },
+        {
+          "$ref": "#/components/errors/Cancelled"
+        },
+        {
+          "$ref": "#/components/errors/TooLarge"
+        },
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/Refused"
+        }
+      ],
+      "x-hmz-reach": {
+        "scope": "never"
+      },
+      "x-hmz-writes": true
+    },
+    {
+      "name": "graph.pause",
+      "summary": "Block visits, work, verify and publish without stopping open turns.",
+      "description": "Block visits, work, verify and publish without stopping open turns. Returns paused. Graph names match [A-Za-z0-9_-]{1,64}. Invalid inputs, graph state or Git operation: 400. Chat errors as chat.start.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "graph",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "idem",
+          "schema": {
+            "$ref": "#/components/schemas/Idem"
+          }
+        }
+      ],
+      "result": {
+        "name": "pause",
+        "schema": {
+          "type": "object"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidRequest"
+        },
+        {
+          "$ref": "#/components/errors/InvalidParams"
+        },
+        {
+          "$ref": "#/components/errors/InternalError"
+        },
+        {
+          "$ref": "#/components/errors/Cancelled"
+        },
+        {
+          "$ref": "#/components/errors/TooLarge"
+        },
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/Refused"
+        }
+      ],
+      "x-hmz-reach": {
+        "scope": "never"
+      },
+      "x-hmz-writes": true
+    },
+    {
+      "name": "graph.resume",
+      "summary": "Lift pause.",
+      "description": "Lift pause. Returns paused. Graph names match [A-Za-z0-9_-]{1,64}. Invalid inputs, graph state or Git operation: 400. Chat errors as chat.start.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "graph",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "idem",
+          "schema": {
+            "$ref": "#/components/schemas/Idem"
+          }
+        }
+      ],
+      "result": {
+        "name": "resume",
+        "schema": {
+          "type": "object"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidRequest"
+        },
+        {
+          "$ref": "#/components/errors/InvalidParams"
+        },
+        {
+          "$ref": "#/components/errors/InternalError"
+        },
+        {
+          "$ref": "#/components/errors/Cancelled"
+        },
+        {
+          "$ref": "#/components/errors/TooLarge"
+        },
+        {
+          "$ref": "#/components/errors/NotFound"
+        },
+        {
+          "$ref": "#/components/errors/Refused"
+        }
+      ],
+      "x-hmz-reach": {
+        "scope": "never"
+      },
+      "x-hmz-writes": true
+    },
+    {
       "name": "nous.list",
       "summary": "Every nous.",
       "description": "nous (name, virtual, tries, policy, timeout, graph, then), policies, default, strategies, faults, concrete, scanning. concrete is from the kept answers; no harness is asked.",

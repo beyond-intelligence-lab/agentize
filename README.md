@@ -106,6 +106,72 @@ Agents run with approvals bypassed, so start in a scratch repository. The
 [documentation](https://humanfia.ai/humanize/) starts with a
 [first task in the terminal](https://humanfia.ai/humanize/tutorials/first-task-terminal).
 
+### Local research graphs
+
+Use `hmz graph` on a machine with Git and CogAnchor. Each visit has a detached
+worktree. Work and verification use separate chats; verification reads a frozen
+commit, not the worker's live directory. The graph branch shares code, `docs/`
+and `tools/` across subsequent visits. Only committed input is used.
+
+Before the first job, pin a local profile with e.g.
+`hmz graph configure demo --cuda /usr/local/cuda-12.4 --gpu 0 --vram 8192 --cpu 4 --ram 8192`.
+The daemon resolves the GPU to its UUID, disables TF32 for CUDA jobs,
+checks the toolchain fingerprint and reserves capacity for both work and
+verification. `--python /absolute/venv` selects a Python environment.
+Reservations coordinate configured jobs on this daemon, not external processes.
+Configured jobs receive the visit baseline's `prompts/work.md` or
+`prompts/verify.md`, `docs/memory.md` (each at most 8192 bytes), and the
+first 64 tracked tool names. Review and publish edits before new visits use them.
+
+```sh
+repo=$(mktemp -d)
+graph=demo-$$
+agent=claude/claude-haiku-4-5
+hmz graph init "$graph" "$repo"
+hmz graph visit "$graph" baseline "Add an addition example"
+hmz graph work "$graph" V1 "$agent" "Write tools/add.py printing 2+3 and document it in docs/result.md"
+hmz graph verify "$graph" V1 "$agent" "Independently check that the script prints 5 and the docs agree"
+# Check for status verified before publishing.
+hmz graph publish "$graph" V1
+git -C "$repo" ls-tree -r "hmz/$graph"
+hmz graph edge "$graph" V1 extend "Try a second example" selected
+hmz graph visit "$graph" extend "Extend the verified example" --via E1
+hmz graph show "$graph"
+hmz graph history "$graph"
+```
+
+For Copilot, add `copilot --acp` as a [custom CLI](https://humanfia.ai/humanize/user/gateways#add-a-cli-that-speaks-acp)
+named `copilot` and use `copilot/MODEL` with a model your CLI supports.
+The ACP adapter excludes Copilot's untagged connector startup notice from
+the reply. Verification still requires `PASS <commit>` on the first line.
+`hmz graph observe "$graph" "$agent" "What is blocked?"` gives A the current
+summary. `hmz graph direct "$graph" "$agent" "Verify V1 and check the result is 5" --allow verify`
+lets B launch a separate verifier instead of calling `graph verify` yourself.
+Without `--allow` the conductor only replies. Continue either conversation
+with `--chat CHAT` to refresh the summary on each turn.
+`hmz graph observe "$graph" "$agent" "Report changes" --watch` checks for
+changes every two seconds and calls the observer only on a new revision.
+`hmz graph run "$graph" "$agent" "Improve the baseline" --steps 6`
+authorizes up to six conductor turns, including verified publication.
+Require published prerequisites with `visit ... --after V1,V2`.
+
+Workers and verifiers can reply `HMZ_ASK: ...` to release resources and
+request a decision. `hmz graph feedback "$graph" b-only --conductor "$agent"`
+keeps decisions with B (default); `b-first` escalates abstentions to the user,
+and `user` goes straight to the user. Use `hmz graph questions "$graph"`,
+`hmz graph resolve "$graph" Q1` to retry B or `hmz graph answer "$graph" Q1 "Use FP32"`
+for a user question. Decisions are included in subsequent jobs on that visit.
+After a verifier asks, repeat `verify` to check the same frozen commit,
+even if the original worktree has changed.
+`hmz graph recover "$graph" J1` marks a stopped orphan failed without
+replaying side effects. Copilot ACP can use `GITHUB_COPILOT_TOKEN` exported
+in the daemon's startup environment when `COPILOT_GITHUB_TOKEN` is absent.
+`hmz graph pause` blocks new work; use `hmz chat stop CHAT` for a running
+turn. Concurrent workers in a visit must edit disjoint files or use the same
+`--lock NAME` (busy requests are refused). Keep `hmz/GRAPH` unchecked out.
+If another visit has published, start a fresh visit and reverify against
+the new base. Worktrees and events are retained locally.
+
 ## Contributing
 
 Pull requests are welcome: the organization's [contributing

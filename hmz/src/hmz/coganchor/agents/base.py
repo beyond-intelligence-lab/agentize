@@ -2121,6 +2121,8 @@ class AgentBase(ABC):
             return ()  # its virtual home links them there (:meth:`homed`)
         return profile.kept(at, self._environ())
 
+    runner_env: Mapping[str, str] | None = None
+
     def environment(self) -> Mapping[str, str]:
         """What this agent's turns are run with, on top of the environment they inherit.
 
@@ -2132,7 +2134,8 @@ class AgentBase(ABC):
         """
         from hmz.coganchor import providers
 
-        return providers.environ(self.provider)
+        variables = providers.environ(self.provider)
+        return {**variables, **self.runner_env} if self.runner_env else variables
 
     def hushed(self) -> frozenset[str]:
         """The variables a turn of this agent is run without, whoever left them lying about.

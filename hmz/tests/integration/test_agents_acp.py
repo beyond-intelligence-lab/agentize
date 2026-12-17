@@ -72,7 +72,7 @@ for line in sys.stdin:
         note(method + " " + json.dumps(params, sort_keys=True))
     if method == "initialize":
         answer(at, {"protocolVersion": 1, "agentCapabilities": {"loadSession": True},
-                    "authMethods": []})
+                    "agentInfo": {"name": "Copilot"}, "authMethods": []})
     elif method in ("session/new", "session/load"):
         servers = params.get("mcpServers") or []
         answer(at, {"sessionId": params.get("sessionId", "ses-acp-1")})
@@ -82,7 +82,16 @@ for line in sys.stdin:
         session = params["sessionId"]
         update(session, sessionUpdate="agent_thought_chunk",
                content={"type": "text", "text": "thinking about " + said})
-        if said == "unfinished":
+        if said == "connector":
+            notice = ("Warning: Connected Connectors could not be loaded; "
+                      "existing local and self-hosted MCP servers remain available.")
+            say(session, notice + "\n")
+            update(session, sessionUpdate="agent_message_chunk", messageId="1",
+                   content={"type": "text", "text": "PASS abc\n"})
+            update(session, sessionUpdate="agent_message_chunk", messageId="1",
+                   content={"type": "text", "text": notice})
+            answer(at, {"stopReason": "end_turn"})
+        elif said == "unfinished":
             answer(at, {"stopReason": "refusal"})
         elif said == "crash":
             print("my-agent: something broke", file=sys.stderr, flush=True)
@@ -236,6 +245,13 @@ def test_a_turn_opens_a_session_and_says_what_the_agent_said(
     (launch,) = (one for one in acp.calls() if not one.stdin)
     assert launch.argv == ["--acp"]
     assert len(_told(acp, "initialize")) == 1
+
+
+def test_copilot_startup_notice_is_not_part_of_the_answer(session: AcpSession) -> None:
+    assert list(session.stream("connector"))[-1].text == (
+        "PASS abc\nWarning: Connected Connectors could not be loaded; "
+        "existing local and self-hosted MCP servers remain available."
+    )
 
 
 def test_the_session_is_held_open_across_turns(

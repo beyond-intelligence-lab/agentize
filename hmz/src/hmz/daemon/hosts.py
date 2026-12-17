@@ -682,6 +682,10 @@ class Hosts:
         ai = self.ai if slot.startswith("ai:") else None
         try:
             env = ai.before(workspace, slot) if ai is not None else None
+            if slot.startswith("chat:"):
+                from hmz.runtime.graph_pool import pool
+
+                env = pool.overrides(slot)
             hosted = self._starts(workspace, slot, env)
         except Exception as why:  # noqa: BLE001 -- whoever waits on it is told why
             with self._lock:

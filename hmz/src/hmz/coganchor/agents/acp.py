@@ -129,6 +129,10 @@ _NAMED = ("path", "file_path", "filePath", "abs_path", "absolute_path")
 #: tool call's status, the commands the session offers, the mode it is in, what it has spent
 #: so far -- and a reader shown those would be shown the same turn twice.
 _SAYS = {"agent_message_chunk": "text", "agent_thought_chunk": "reasoning"}
+_CONNECTOR_NOTICE = (
+    "Warning: Connected Connectors could not be loaded; "
+    "existing local and self-hosted MCP servers remain available."
+)
 
 #: How many bytes of a command's output this client keeps for the agent when the agent names
 #: no limit of its own. A megabyte, because what a terminal is asked for is the tail of a
@@ -446,6 +450,7 @@ class AcpSession(SessionBase):
         """
         super().__init__(agent, cwd)
         self._link: AcpConnection | None = None
+        self._copilot = False
         #: The chunks a turn arrives in, gathered into the messages they are chunks of: ACP
         #: says an agent's words a fragment at a time, and a fragment is not a thing to show.
         self._saying = Saying()
@@ -513,9 +518,14 @@ class AcpSession(SessionBase):
             )
         # What the shelf held, read before the process is started, as the account is.
         pathed = self._agent.shelf.names()
+        environment = self._environ()
+        if Path(agent.command[0]).name == "copilot":
+            environment = dict(os.environ if environment is None else environment)
+            if token := environment.pop("GITHUB_COPILOT_TOKEN", None):
+                environment.setdefault("COPILOT_GITHUB_TOKEN", token)
         link = AcpConnection(
             argv=argv,
-            environ=self._environ(),
+            environ=environment,
             cwd=None if self._agent.anchor is not None else self._workspace(),
         )
         self._as, self._pathed = self._agent.node().name, pathed
@@ -576,6 +586,10 @@ class AcpSession(SessionBase):
             would be sending messages nobody has agreed the shape of.
         """
         spoken = hello.get("protocolVersion")
+        info = hello.get("agentInfo")
+        self._copilot = isinstance(info, dict) and (
+            cast("dict[str, Any]", info).get("name") == "Copilot"
+        )
         if (
             isinstance(spoken, int)
             and not isinstance(spoken, bool)
@@ -1115,6 +1129,14 @@ class AcpSession(SessionBase):
         elif (says := _SAYS.get(kind)) is not None:
             content = cast("dict[str, Any]", update.get("content") or {})
             if words := str(content.get("text") or ""):
+                # Copilot's untagged startup notice can race the first prompt.
+                if (
+                    self._copilot
+                    and says == "text"
+                    and "messageId" not in update
+                    and words.strip() == _CONNECTOR_NOTICE
+                ):
+                    return
                 self._saying.delta(says, words)
 
     def _stream(

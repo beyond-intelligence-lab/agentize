@@ -116,6 +116,8 @@ network:
 
 env:
   read:
+    - GITHUB_COPILOT_TOKEN  # already exported by the launching shell
+    - COPILOT_GITHUB_TOKEN
     - PROGRAMDATA  # used by hmz's built-in agy driver: where Windows keeps its admin settings
     - HOME  # used by hmz's built-in drivers: where each default home is, and agy's ~/.gemini
     - TMPDIR  # used by hmz's built-in agy driver: where its ~hmz.* directories are made
@@ -165,6 +167,7 @@ env:
     - CLAUDE_CODE_USE_ANTHROPIC_AWS  # used by hmz's built-in claude driver: which model a turn on a gateway runs on, and its subagents
     - CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD  # used by hmz's built-in claude driver: which model a turn on a gateway runs on, and its subagents
   write:
+    - COPILOT_GITHUB_TOKEN  # Copilot ACP process only
     - CLAUDE_CONFIG_DIR  # used by hmz's built-in claude driver: pointed at a virtual home
     - CLAUDE_SECURESTORAGE_CONFIG_DIR  # used by hmz's built-in claude driver: its credentials kept where the real home is
     - CODEX_HOME  # used by hmz's built-in codex driver: pointed at a virtual home

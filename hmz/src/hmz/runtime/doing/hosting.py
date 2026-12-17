@@ -2059,6 +2059,11 @@ class Host:
                         self._record(
                             {"type": "notice", "run": current.number, "text": blind}
                         )
+            if self._slot.startswith("chat:"):
+                from hmz.runtime.graph_pool import pool, runner_env
+
+                # Private daemons use a thread per run instead of a child process.
+                runner_env.set(pool.overrides(self._slot))
             returned = current.run.run()
             if isinstance(returned, ChatEnd):
                 how, why = returned.state, returned.why
