@@ -35,6 +35,8 @@ def test_graph(
     if said.startswith("Graph decision"):
         return "ABSTAIN" if "unknown" in said else "HMZ_ANSWER: FP32"
     if said.startswith("Graph console A"):
+        if said.endswith("show paths"):
+            return json.dumps({"view":"/graph"})
         return json.dumps({"text":"confirm","actions":[{"op":"pause","params":{}}]})
     if said.startswith("Graph exploration"):
         view = json.loads(said.split("State:\\n")[1])
@@ -181,9 +183,19 @@ def test_graph(
         assert cli.main(["graph", "console", "demo", "--agent", AGENT]) == 0
         return capsys.readouterr().out
 
+    views = console("/help\n/graph\n/pending\n/compare V1 V3\n/compare V1 V1\n/quit\n")
+    assert "/compare V1 V2" in views
+    assert "E1 -> other [deferred]" in views
+    assert "E2 -> other [selected]" in views
+    assert f"B | {blocked['question']} V4" in views
+    assert "J2 verify [rejected]" in views
+    assert resumed["candidate"] in views
+    assert "Error: Expected /graph" in views
+    assert "Confirm:" not in views
+    assert "E2 -> other [selected]" in console("show paths\n/quit\n")
     assert "Cancelled" in console("pause now\nno\n/quit\n")
     assert not run("status")["paused"]
-    assert "foreground_input" in console("pause now\nyes\n/usage\n/quit\n")
+    assert "foreground_input" in console("pause now\n/graph\nyes\n/usage\n/quit\n")
     assert run("status")["paused"]
     assert "foreground_output" in console("/usage\n/quit\n")
 

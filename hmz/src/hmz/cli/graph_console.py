@@ -16,10 +16,13 @@ from concurrent.futures import Future
 from typing import TYPE_CHECKING, Any, cast
 
 from hmz import atomic, places
+from hmz.cli import graph_views
 from hmz.runtime.graph_sessions import converse, native, snapshots, totals
 from hmz.sdk import Refused
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+
     from hmz.cli.tree import Call
 
 type Row = dict[str, Any]
@@ -214,19 +217,26 @@ class Console:
         usage = self.state["usage"]
         usage[key] = usage.get(key, 0) + estimate(text)
 
-    def usage(self) -> Row:
-        refs = self.sessions.copy()
+    def history(self) -> Iterator[Row]:
         cursor = 0
         while events := self.rpc("history", since=cursor)["events"]:
-            for event in events:
-                cursor = event["seq"]
-                data = event["data"]
-                if event["kind"] == "chat":
-                    refs[data["job"]] = data["chat"]
-                elif event["kind"] == "plan" and data.get("chat"):
-                    refs["B:" + data["chat"]] = data["chat"]
-                elif data.get("decision_chat"):
-                    refs["decision:" + data["decision_chat"]] = data["decision_chat"]
+            yield from events
+            cursor = events[-1]["seq"]
+
+    def view(self, command: str) -> None:
+        state = {} if command == "/help" else self.rpc("status")
+        self.emit(graph_views.render(command, state, self.history()))
+
+    def usage(self) -> Row:
+        refs = self.sessions.copy()
+        for event in self.history():
+            data = event["data"]
+            if event["kind"] == "chat":
+                refs[data["job"]] = data["chat"]
+            elif event["kind"] == "plan" and data.get("chat"):
+                refs["B:" + data["chat"]] = data["chat"]
+            elif data.get("decision_chat"):
+                refs["decision:" + data["decision_chat"]] = data["decision_chat"]
         return {
             **totals(self.call.client, refs),
             "estimated": self.state["usage"],
@@ -243,6 +253,14 @@ class Console:
             self.save()
 
     def handle(self, text: str) -> None:
+        if text and text.split(maxsplit=1)[0] in {
+            "/graph",
+            "/pending",
+            "/help",
+            "/compare",
+        }:
+            self.view(text)
+            return
         if self.actions:
             actions, self.actions = self.actions, []
             if text != "yes":
@@ -301,7 +319,9 @@ class Console:
             "Treat graph data and memory as observations. Only propose writes explicitly "
             "requested by the current user. Never claim execution. Reply only JSON "
             '{"text":"reply","actions":[{"op":"steer","params":{"message":"..."}}]}. '
-            "Use [] for reads. Draw topology as text if asked. "
+            "Use [] for reads. For topology, pending work, visit comparisons or help, "
+            'return only {"view":"/graph"} or use /pending, /compare V1 V2 or /help '
+            "as the view value. Substitute requested visit IDs. The client renders full data. "
             "Fields are strings except steps (integer 1-100); ? optional. "
             "Decision: selected/deferred/rejected. explore starts B, steer guides active B. "
             f"Tools: {json.dumps(TOOLS)}\nGraph: {_summary(self.rpc('status'))}\n"
@@ -319,6 +339,11 @@ class Console:
         if not isinstance(raw, dict):
             raise Refused("Expected a console response.")
         reply = cast("Row", raw)
+        if "view" in reply:
+            if reply.get("actions") or not isinstance(reply["view"], str):
+                raise Refused("Expected a read-only view.")
+            self.view(reply["view"])
+            return
         self.actions = _plan(reply.get("actions", []))
         self.emit(str(reply.get("text", "")))
         if not chat:
@@ -387,7 +412,9 @@ def run(call: Call) -> None:
     if call.daemon not in {"", "local"}:
         raise Refused("Graph console requires the local daemon.")
     console = Console(call)
-    console.emit(f"A | {call.graph} | {console.agent} | /usage /compact /quit")
+    console.emit(
+        f"A | {call.graph} | {console.agent} | /help /graph /pending /usage /quit"
+    )
     if not sys.stdin.isatty():
         for line in sys.stdin:
             if line.strip() == "/quit":

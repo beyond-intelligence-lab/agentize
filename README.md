@@ -111,6 +111,10 @@ Agents run with approvals bypassed, so start in a scratch repository. The
 Open `hmz graph console GRAPH` for an existing local graph (default agent
 `copilot-rsi/gpt-6.1-sol`, override with `--agent`). Ask A about the graph
 or tell it to guide B. Review proposed writes and type `yes` to execute.
+Ask A to show the graph, list pending decisions or compare visits. For
+the same views without a model call, enter `/graph`, `/pending` or
+`/compare V1 V2`. `/help` lists the controls. You can inspect these views
+while a write plan awaits confirmation.
 After five idle seconds the terminal reports human questions, failures,
 then progress. `/usage` distinguishes native Copilot counters, context
 occupancy and fallback estimates. Copilot and Codex keep separate A chats

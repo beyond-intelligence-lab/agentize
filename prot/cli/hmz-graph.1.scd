@@ -76,6 +76,15 @@ Copilot and Codex exploration reuse the planning chat for this graph and agent;
 work, independent verification and decision chats remain isolated.
 With --json emit one object per output with a text field.
 
+Console read-only views can be requested in natural language or entered
+directly without a model call. /help lists commands. /graph shows visits,
+edge fan-out and traversal, including deferred and rejected paths.
+/pending lists unresolved questions by owner, held visits and outstanding
+assignments. /compare V1 V2 compares two distinct existing visits, their
+bases, candidates and recorded job outcomes, not inferred performance.
+Invalid view arguments are reported locally. Direct views leave a pending
+write confirmation intact; they never execute or confirm a plan.
+
 GRAPH is a daemon-local name of 1-64 ASCII letters, digits, underscores or
 hyphens. init uses the committed HEAD of an existing local repository root
 or initializes an absent or empty absolute directory on the daemon machine.
