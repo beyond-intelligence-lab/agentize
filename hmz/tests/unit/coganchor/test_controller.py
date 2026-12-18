@@ -9,13 +9,14 @@ import json
 import os
 import signal
 import subprocess
+import sys
 from concurrent.futures import Future
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
 import pytest
 
-from hmz.coganchor import binary, controller
+from hmz.coganchor import binary, controller, sandbox_check
 from hmz.reach import ssh
 from hmz.rpc import RpcError
 from tests.homes import setting
@@ -493,8 +494,34 @@ class FakeStart:
 def starts(monkeypatch: pytest.MonkeyPatch) -> type[FakeStart]:
     FakeStart.said, FakeStart.log = b"listening 42\n", ""
     FakeStart.lines, FakeStart.told = [], []
+    monkeypatch.setattr(sys, "prefix", sys.base_prefix)
     monkeypatch.setattr(subprocess, "Popen", FakeStart)
     return FakeStart
+
+
+@pytest.mark.parametrize("version", ["0.4.0", "0.5.0", "0.8.0", "unknown"])
+def test_controller_prefers_only_compatible_local_bwrap(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, version: str
+) -> None:
+    local = tmp_path / "bin"
+    local.mkdir()
+    (local / "bwrap").touch()
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(sys, "prefix", str(tmp_path))
+    monkeypatch.setenv("PATH", "/usr/bin")
+
+    def probe(command: list[str], **kwargs: Any) -> SimpleNamespace:
+        assert command == [str(local / "bwrap"), "--version"]
+        return SimpleNamespace(stdout=f"bubblewrap {version}".encode())
+
+    monkeypatch.setattr(subprocess, "run", probe)
+    env = sandbox_check.controller_env()
+    if version in {"0.4.0", "unknown"}:
+        assert env is None
+    else:
+        assert env is not None
+        assert env["PATH"] == f"{local}:/usr/bin"
+    assert os.environ["PATH"] == "/usr/bin"
 
 
 def test_ensure_starts_one_where_none_runs(

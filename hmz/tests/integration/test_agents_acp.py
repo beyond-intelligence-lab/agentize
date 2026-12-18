@@ -91,6 +91,11 @@ for line in sys.stdin:
             update(session, sessionUpdate="agent_message_chunk", messageId="1",
                    content={"type": "text", "text": notice})
             answer(at, {"stopReason": "end_turn"})
+        elif said.startswith("Graph console A. Stream reply text. "):
+            say(session, '{"text":"first')
+            say(session, ' ')
+            say(session, 'second","actions":[]}')
+            answer(at, {"stopReason":"end_turn"})
         elif said == "unfinished":
             answer(at, {"stopReason": "refusal"})
         elif said == "crash":
@@ -247,6 +252,24 @@ def test_a_turn_opens_a_session_and_says_what_the_agent_said(
     assert len(_told(acp, "initialize")) == 1
 
 
+def test_graph_stream_preserves_fragments_and_complete_result(
+    session: AcpSession,
+) -> None:
+    events = list(session.stream("Graph console A. Stream reply text. hello"))
+    assert [e.text for e in events if e.kind == "text"] == [
+        '{"text":"first',
+        " ",
+        'second","actions":[]}',
+    ]
+    assert events[-1].text == '{"text":"first second","actions":[]}'
+    assert kinds(list(session.stream("hello"))) == [
+        "reasoning",
+        "tool",
+        "text",
+        "result",
+    ]
+
+
 def test_copilot_startup_notice_is_not_part_of_the_answer(session: AcpSession) -> None:
     assert list(session.stream("connector"))[-1].text == (
         "PASS abc\nWarning: Connected Connectors could not be loaded; "
@@ -308,6 +331,28 @@ def test_a_client_nobody_asked_to_serves_no_file(
 def test_a_turn_ending_on_a_refusal_is_a_failed_turn(session: AcpSession) -> None:
     with pytest.raises(Failed, match="refusal"):
         session("unfinished")
+
+
+def test_acp_reports_sandbox_failure_without_raw_stderr(acp: Standins) -> None:
+    acp.install(
+        "my-agent",
+        """
+import sys
+sys.stderr.write("private-data" * 20000)
+sys.stderr.write("coganchor cog: /usr/bin/bwrap is bubblewrap 0.4, "
+                 "which cannot mount over /dev/null: this fence needs bubblewrap 0.5 or later\\n")
+sys.exit(126)
+""",
+    )
+    session = _agent().new()
+    try:
+        with pytest.raises(Failed, match=r"bubblewrap 0\.4") as failed:
+            session("hello")
+        assert failed.value.returncode == 126
+        assert "private-data" not in str(failed.value)
+        assert "beyond doctor" in str(failed.value)
+    finally:
+        session.close()
 
 
 def test_an_agent_that_exits_mid_turn_fails_it(session: AcpSession) -> None:

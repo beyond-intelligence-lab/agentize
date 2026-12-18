@@ -58,6 +58,8 @@ filesystem:
     - "{ref:url}/**"  # a flow, an env driver or a harness driver, or an archive of one, a ref names by its path
     - "{import:archive}"  # a .hmzepic a client uploads
     - bin/*/coganchor  # the builds beside the package hmz.coganchor
+    - "{python:prefix}/bin/bwrap"
+    - "{env:PATH}/bwrap"
     - envdrivers/builtin/**  # the env drivers shipped in the package hmz
     - harnessdrivers/builtin/**  # the harness drivers shipped in the package hmz
     - ${XDG_CONFIG_HOME}/uv/uv.toml  # by `uv`, installing an env driver's dependencies
@@ -243,6 +245,8 @@ subprocess:
     - getconf  # its PATH query supplies the standard search path on a csh/tcsh stdio destination
     - "{python}"  # the installed version check (`-Pc`), the daemon itself and its flow runners (`-Pm hmz.daemon.detached runner`, each in a session of its own, which writes and locks ${XDG_RUNTIME_DIR}/hmz/hosts/<key>.json); and under serve, the network connector, serve's child (prot/connector/effects.yaml)
     - coganchor
+    - bwrap  # --version, to select the controller's compatible Linux sandbox
+    - /bin/true  # graph.doctor through the read-only controller fence
     - "{harness:program}"  # each harness's CLI, as its driver's profile names it (prot/harnessdriver/effects.yaml names each built-in one's): started for a turn by the engine, and asked its version
     - env  # serve reads NUL-delimited exports, and a csh/tcsh stdio carrier starts a clean shell
     - ssh

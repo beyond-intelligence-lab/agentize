@@ -117,13 +117,33 @@ stay in HMZ. Reopen with `beyond --workspace ./experiment`, `beyond --resume`
 (last opened), or `beyond --resume GRAPH` (including existing HMZ graphs).
 Reopening does not unpause research or replay tasks. Use `/quit` to leave.
 
+In an interactive terminal A previews streamed text when available, then
+renders the final reply as Markdown. The prompt shows B's state, running
+jobs and context usage when reported. Press **Ctrl+T** at the prompt to
+toggle the last eight tool titles without submitting your input. Proposed
+writes always stay visible and require `yes`. Piped and JSON output omit
+the temporary frames.
+
+Run `beyond doctor` to check the local daemon and launch a read-only sandbox
+without invoking a model or opening a workspace. On Linux, new controllers
+prefer a compatible `bwrap` (bubblewrap 0.5+) in the Python environment's
+`bin` directory. Otherwise they use system discovery. If the probe reports
+an old version, install a compatible bubblewrap and let existing controllers
+exit when idle before retrying. This probe does not test Copilot sign-in.
+
 Open `hmz graph console GRAPH` for an existing local graph (default agent
 `copilot-rsi/gpt-6.1-sol`, override with `--agent`). Ask A about the graph
-or tell it to guide B. Review proposed writes and type `yes` to execute.
+or tell it to guide B. The console shows proposed actions in order with
+their scope, arguments and planning limits. Type `yes` to execute or `no`
+to cancel. For machine-readable output use `hmz graph console GRAPH --json`.
 Ask A to show the graph, list pending decisions or compare visits. For
 the same views without a model call, enter `/graph`, `/pending` or
 `/compare V1 V2`. `/help` lists the controls. You can inspect these views
 while a write plan awaits confirmation.
+In an interactive terminal, `/graph` shows B's step budget, pending reviews
+and the research tree. Each visit separates code provenance and recent jobs
+from outgoing paths. Failed assignments appear even if no job started.
+Use `/pending` for decision details. Redirected output stays compact.
 `/research` shows self-reported metrics, evidence, hypotheses and compressed
 storage. A worker may return `HMZ_RESULT:` followed by JSON matching
 `prot/daemon/schemas/research-result.schema.json`. At most four proposals

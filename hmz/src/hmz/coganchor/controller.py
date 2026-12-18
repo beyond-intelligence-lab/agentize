@@ -173,6 +173,7 @@ def _starts(at: Path, sock: Path, record: Path) -> None:
 
     from hmz import settings
     from hmz.coganchor import binary
+    from hmz.coganchor.sandbox_check import controller_env
     from hmz.reach import ssh
 
     servers = settings.read().get("ice_servers")
@@ -187,6 +188,7 @@ def _starts(at: Path, sock: Path, record: Path) -> None:
     try:
         process = subprocess.Popen(
             line,
+            env=controller_env(),
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=log,

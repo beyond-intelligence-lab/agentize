@@ -10,6 +10,8 @@ beyond - open a local research workspace with agent A
 
 *beyond* *--resume* [_GRAPH_]
 
+*beyond doctor*
+
 # DESCRIPTION
 
 Open the local hmz graph console. A new workspace initializes a graph
@@ -17,6 +19,16 @@ using graph init on a committed Git root or empty directory. An existing
 workspace reopens its bound graph; an explicit conflicting repo is refused.
 TASK is one initial console input. Console commands and confirmation rules
 are those of hmz-graph(1). Exit with /quit or EOF.
+Interactive terminals show Markdown replies, live activity and status.
+Ctrl+T toggles recent tool details at the prompt without submitting input.
+Write confirmations are always visible. Live previews contain only reply
+text, not reasoning or action parameters.
+
+*doctor* alone checks the local daemon and runs a read-only sandbox
+startup probe through its controller. Reports the daemon's preferred
+bubblewrap path and version on Linux and the actual probe result.
+Does not open a graph, change the last workspace or call a model.
+Exit 1 if the probe fails. A running controller may predate PATH changes.
 
 # OPTIONS
 
@@ -43,6 +55,9 @@ are those of hmz-graph(1). Exit with /quit or EOF.
 # ENVIRONMENT
 
 Uses the local HMZ environment and XDG state directory as in hmz(1).
+On Linux a compatible bubblewrap (0.5 or later) beside the environment's
+Python is preferred when starting a new local controller. Otherwise use
+normal system discovery. Sandbox policy is never relaxed.
 
 # FILES
 

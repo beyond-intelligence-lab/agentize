@@ -4,7 +4,83 @@ import heapq
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+from rich.console import Console as RichConsole
+
 from hmz.cli.graph_console import Console, Row, enqueue, estimate, remember
+from hmz.cli.graph_map import diagram
+from hmz.cli.graph_terminal import preview
+
+
+def test_map_separates_failed_assignment_from_verified_visit_and_review() -> None:
+    state: Row = {
+        "revision": 22,
+        "paused": False,
+        "run": {"run": "R13", "status": "limit", "steps": 5, "limit": "5"},
+        "visits": {"V1": {"node": "baseline", "status": "verified"}},
+        "edges": {
+            "E1": {
+                "source": "V1",
+                "target": "profile",
+                "proposal": "B",
+                "decision": "deferred",
+            }
+        },
+        "queue": {
+            "T15": {
+                "visit": "V1",
+                "op": "work",
+                "status": "failed",
+                "summary": "Visit sealed.",
+            }
+        },
+        "jobs": {},
+        "questions": {},
+    }
+    console = RichConsole(width=80)
+    with console.capture() as capture:
+        console.print(diagram(state, console.width))
+    output = capture.get()
+    assert "5/5 steps" in output
+    assert "E1  ·  /pending" in output
+    assert "V1 baseline  [verified]" in output
+    assert "T15 work [failed]  Visit sealed." in output
+    assert "E1 -> profile [deferred]" in output
+
+
+def test_narrow_map_preserves_forks_and_separate_code_source() -> None:
+    state: Row = {
+        "revision": 10,
+        "paused": False,
+        "run": {},
+        "queue": {},
+        "questions": {},
+        "visits": {
+            "V1": {"node": "root", "status": "verified"},
+            "V2": {"node": "trial", "status": "open", "via": "E2", "from_job": "J1"},
+        },
+        "jobs": {"J1": {"visit": "V1", "role": "verify", "status": "verified"}},
+        "edges": {
+            "E1": {"source": "V1", "target": "branch", "decision": "selected"},
+            "E2": {"source": "E1", "target": "trial", "decision": "selected"},
+            "E3": {"source": "V1", "target": "skip", "decision": "rejected"},
+        },
+    }
+    console = RichConsole(width=40)
+    with console.capture() as capture:
+        console.print(diagram(state, console.width))
+    output = capture.get()
+    assert "Continued from E1" in output
+    assert output.index("E2 -> trial") < output.index("V2 trial")
+    assert "Code from V1/J1" in output
+    assert "E3 -> skip [rejected]" in output
+
+
+def test_preview_never_displays_partial_actions() -> None:
+    raw = '```json\n{"text":"你好\\n**A**","actions":[{"op":"pause"}]}'
+    for end in range(len(raw) + 1):
+        assert "你好\n**A**".startswith(preview(raw[:end]))
+    assert preview(raw) == "你好\n**A**"
+    assert preview('{"actions":[{"text":"hidden"}],"view":"/graph"}') == ""
 
 
 def test_compaction_boundary_and_totals() -> None:

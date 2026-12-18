@@ -764,6 +764,10 @@ def _conduct(history: History, workers: list[threading.Thread]) -> Fields:
 
 def _handle(call: Call) -> Event:
     try:
+        if call.method == "graph.doctor":
+            from hmz.coganchor.sandbox_check import doctor
+
+            return doctor()
         return _apply(call.method.split(".")[1], call.params)
     except (ValueError, OSError, subprocess.TimeoutExpired) as error:
         raise RpcError(Code.REFUSED, str(error)) from error
@@ -772,6 +776,7 @@ def _handle(call: Call) -> Event:
 METHODS: dict[str, Handler] = {
     f"graph.{op}": _handle
     for op in (
+        "doctor",
         "explore",
         "status",
         "steer",

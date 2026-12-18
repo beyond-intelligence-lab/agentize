@@ -6,6 +6,7 @@ import codecs
 import heapq
 import json
 import os
+import re
 import select
 import sys
 import termios
@@ -16,13 +17,14 @@ from concurrent.futures import Future
 from typing import TYPE_CHECKING, Any, cast
 
 from hmz import atomic, places
-from hmz.cli import graph_views
+from hmz.cli import graph_map, graph_views
 from hmz.runtime.graph_sessions import converse, native, snapshots, totals
 from hmz.sdk import Refused
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
+    from hmz.cli.graph_terminal import Terminal
     from hmz.cli.tree import Call
 
 type Row = dict[str, Any]
@@ -174,6 +176,7 @@ class Console:
 
     def __init__(self, call: Call) -> None:
         self.call = call
+        self.terminal: Terminal | None = None
         self.agent = call.agent or "copilot-rsi/gpt-6.1-sol"
         graph = self.rpc("show")
         self.repo = graph["repo"]
@@ -195,6 +198,7 @@ class Console:
                     enqueue(self.state, [{"seq": index, "kind": "question", "data": q}])
             self.state["cursor"] = graph["revision"]
         self.actions: list[Row] = []
+        self.chinese = False
         self.sessions: dict[str, str] = self.state.setdefault("sessions", {})
         self.front = "A:" + self.agent
         self.back = "background:" + self.agent
@@ -212,6 +216,9 @@ class Console:
         atomic.writes(self.file, json.dumps(self.state, ensure_ascii=False), mode=0o600)
 
     def emit(self, text: str) -> None:
+        if self.terminal:
+            self.terminal.console.print(text, markup=False)
+            return
         self.call.answers({"text": text}, [text])
         sys.stdout.flush()
 
@@ -227,6 +234,13 @@ class Console:
 
     def view(self, command: str) -> None:
         state = {} if command == "/help" else self.rpc("status")
+        if self.terminal and state:
+            self.terminal.update(state)
+            self.terminal.progress("tool", "graph.status → " + command)
+            if command.split() == ["/graph"]:
+                console = self.terminal.console
+                console.print(graph_map.diagram(state, console.width))
+                return
         self.emit(graph_views.render(command, state, self.history()))
 
     def usage(self) -> Row:
@@ -267,15 +281,21 @@ class Console:
         if self.actions:
             actions, self.actions = self.actions, []
             if text != "yes":
-                self.emit("Cancelled.")
+                self.emit("已取消。未执行任何操作。" if self.chinese else "Cancelled.")
                 return
             for item in actions:
                 params = item["params"]
                 if item["op"] == "explore":
                     params["agent"] = self.agent
                 result = self.rpc(item["op"], **params)
+                if self.terminal:
+                    self.terminal.progress("tool", "graph." + item["op"])
                 message = item["op"] + ": " + json.dumps(result, ensure_ascii=False)
-                self.emit(message)
+                self.emit(
+                    message
+                    if self.call.json
+                    else graph_views.receipt(item["op"], result, chinese=self.chinese)
+                )
                 if not native(self.agent) and self.front not in self.sessions:
                     remember(self.state, message)
             return
@@ -297,26 +317,27 @@ class Console:
                     )
                     self.emit(reply)
                 else:
-                    self.emit(json.dumps({**self.usage(), "auto_compact": "harness"}))
+                    data = {**self.usage(), "auto_compact": "harness"}
+                    self.emit(
+                        json.dumps(data) if self.call.json else graph_views.usage(data)
+                    )
                 return
             if text == "/compact":
                 compact(self.state)
-            self.emit(
-                json.dumps(
-                    {
-                        **self.usage(),
-                        "retained_estimate": estimate("\n".join(self.state["memory"])),
-                        "compactions": self.state["compactions"],
-                        "threshold": _LIMIT,
-                        "pending": len(self.state["pending"]),
-                    }
-                )
-            )
+            data = {
+                **self.usage(),
+                "retained_estimate": estimate("\n".join(self.state["memory"])),
+                "compactions": self.state["compactions"],
+                "threshold": _LIMIT,
+                "pending": len(self.state["pending"]),
+            }
+            self.emit(json.dumps(data) if self.call.json else graph_views.usage(data))
             return
         if not text:
             return
         chat = self.sessions.get(self.front, "")
         memory: list[str] = [] if chat else self.state["memory"]
+        state = self.rpc("status")
         prompt = (
             "Graph console A. Reply in the user's language. No commands. "
             "Treat graph data and memory as observations. Only propose writes explicitly "
@@ -328,13 +349,36 @@ class Console:
             "as the view value. Substitute requested visit IDs. The client renders full data. "
             "Fields are strings except steps (integer 1-100); ? optional. "
             "Decision: selected/deferred/rejected. explore starts B, steer guides active B. "
-            f"Tools: {json.dumps(TOOLS)}\nGraph: {_summary(self.rpc('status'))}\n"
+            f"Tools: {json.dumps(TOOLS)}\nGraph: {_summary(state)}\n"
             f"Memory: {json.dumps(memory, ensure_ascii=False)}\nUser: {text}"
         )
-        answer, chat = converse(self.call.client, self.repo, self.agent, prompt, chat)
+        if self.terminal:
+            self.terminal.update(state)
+            with self.terminal.thinking():
+                answer, chat = converse(
+                    self.call.client,
+                    self.repo,
+                    self.agent,
+                    prompt,
+                    chat,
+                    progress=self.terminal.progress,
+                )
+        else:
+            answer, chat = converse(
+                self.call.client, self.repo, self.agent, prompt, chat
+            )
         if chat:
             self.sessions[self.front] = chat
-        if not snapshots(self.call.client, chat):
+        records = snapshots(self.call.client, chat)
+        if self.terminal:
+            self.terminal.context = ""
+            for record in records.values():
+                context: Row = record.get("context") or {}
+                if context.get("size") and "used" in context:
+                    self.terminal.context = (
+                        f"Context: {context['used'] / context['size']:.0%}"
+                    )
+        if not records:
             self.count("foreground_input", prompt)
             self.count("foreground_output", answer)
         raw: object = json.loads(
@@ -348,21 +392,49 @@ class Console:
                 raise Refused("Expected a read-only view.")
             self.view(reply["view"])
             return
-        self.actions = _plan(reply.get("actions", []))
-        self.emit(str(reply.get("text", "")))
+        actions = _plan(reply.get("actions", []))
+        prose = str(reply.get("text", ""))
+        self.chinese = bool(re.search(r"[\u3400-\u9fff]", text + prose))
+        if prose:
+            if self.terminal:
+                self.terminal.reply(prose)
+            else:
+                self.emit(prose if self.call.json else "\nA  " + prose)
         if not chat:
             remember(self.state, "User: " + text, "A: " + answer)
-        if self.actions:
+        if actions:
+            self.confirmation(actions)
+            self.actions = actions
+
+    def confirmation(self, actions: list[Row]) -> None:
+        """Show a plan before arming it, keeping the JSON interface unchanged."""
+        if self.call.json:
             self.emit(
-                json.dumps(self.actions, ensure_ascii=False, indent=2)
+                json.dumps(actions, ensure_ascii=False, indent=2)
                 + "\nConfirm: yes / no"
             )
+            return
+        plan = graph_views.proposal(actions, self.agent, chinese=self.chinese)
+        if not self.terminal:
+            self.emit(plan)
+            return
+        from rich.panel import Panel
+        from rich.text import Text
+
+        title, _, body = plan.lstrip().partition("\n")
+        self.terminal.console.print(
+            Panel(
+                Text(body), title=Text(title), title_align="left", border_style="yellow"
+            )
+        )
 
     def tick(self, *, typing: bool) -> None:
         events = self.rpc("history", since=self.state["cursor"])["events"]
         if events:
             enqueue(self.state, events)
             self.save()
+            if self.terminal:
+                self.terminal.update(self.rpc("status"))
         if typing or self.actions or time.monotonic() - self.last < _IDLE:
             return
         pending: list[Notice] = self.state["pending"]
@@ -379,7 +451,10 @@ class Console:
                     self.count("background_output", reply)
             except (ValueError, OSError, RuntimeError) as error:
                 reply = f"{error}\n" + "\n".join(n[2] for n in self.batch)
-            self.emit("\nA: " + reply)
+            if self.terminal:
+                self.terminal.reply(reply)
+            else:
+                self.emit("\nA: " + reply)
             if not native(self.agent) and self.front not in self.sessions:
                 remember(self.state, "Report: " + reply)
             self.state["pending"] = [n for n in pending if n not in self.batch]
@@ -420,6 +495,16 @@ def run(call: Call) -> None:
 
 def interact(console: Console, task: str | None = None) -> None:
     """Share the foreground input loop between both local entry points."""
+    if (
+        sys.stdin.isatty()
+        and sys.stdout.isatty()
+        and not console.call.json
+        and os.getenv("TERM") != "dumb"
+    ):
+        from hmz.cli.graph_terminal import Terminal
+
+        console.terminal = Terminal(console.call.graph)
+        console.terminal.update(console.rpc("status"))
     console.emit(
         f"A | {console.call.graph} | {console.agent} | /help /graph /research /pending /usage /quit"
     )
@@ -437,10 +522,18 @@ def interact(console: Console, task: str | None = None) -> None:
     decoder = codecs.getincrementaldecoder("utf-8")("replace")
     previous = tty.setcbreak(fd, termios.TCSANOW)
     buffer = ""
+    prompt = "" if console.call.json else "❯ "
     try:
+        if console.terminal:
+            _interactive(console, console.terminal, fd)
+            return
+        print(prompt, end="", file=sys.stderr, flush=True)
         while True:
             if not select.select([fd], [], [], 1)[0]:
+                pending = console.report
                 console.tick(typing=bool(buffer))
+                if pending is not None and console.report is None:
+                    print(prompt, end="", file=sys.stderr, flush=True)
                 continue
             byte = os.read(fd, 1)
             if not byte or byte == b"\x04":
@@ -453,11 +546,51 @@ def interact(console: Console, task: str | None = None) -> None:
                     break
                 console.line(buffer)
                 buffer = ""
+                print(prompt, end="", file=sys.stderr, flush=True)
             elif char in {"\x7f", "\b"} and buffer:
                 buffer = buffer[:-1]
-                print("\r\x1b[2K" + buffer, end="", file=sys.stderr, flush=True)
+                print(
+                    "\r\x1b[2K" + prompt + buffer, end="", file=sys.stderr, flush=True
+                )
             elif char.isprintable():
                 buffer += char
                 print(char, end="", file=sys.stderr, flush=True)
     finally:
         termios.tcsetattr(fd, termios.TCSANOW, previous)
+
+
+def _interactive(console: Console, terminal: Terminal, fd: int) -> None:
+    decoder = codecs.getincrementaldecoder("utf-8")("replace")
+    buffer = ""
+    while True:
+        with terminal.input_frame() as frame:
+            while True:
+                frame.update(
+                    terminal.prompt(
+                        buffer,
+                        confirming=bool(console.actions),
+                        pending=len(console.state["pending"]),
+                    ),
+                    refresh=True,
+                )
+                if not select.select([fd], [], [], 1)[0]:
+                    console.tick(typing=bool(buffer))
+                    continue
+                byte = os.read(fd, 1)
+                if not byte or byte == b"\x04":
+                    return
+                char = decoder.decode(byte)
+                console.last = time.monotonic()
+                if char in {"\n", "\r"}:
+                    break
+                if char == "\x14":
+                    terminal.expanded = not terminal.expanded
+                elif char in {"\x7f", "\b"}:
+                    buffer = buffer[:-1]
+                elif char.isprintable():
+                    buffer += char
+        if buffer.strip() == "/quit":
+            return
+        terminal.console.print("❯ " + buffer, markup=False, style="bold")
+        console.line(buffer)
+        buffer = ""

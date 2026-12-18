@@ -42,6 +42,9 @@ def test_graph(
     if said.startswith("Graph decision"):
         return "ABSTAIN" if "unknown" in said else "HMZ_ANSWER: FP32"
     if said.startswith("Graph console A"):
+        if said.endswith("探索融合"):
+            return json.dumps({"text":"建议先研究输入融合。","actions":[
+                {"op":"explore","params":{"message":"比较两个实现","steps":3}}]})
         if said.endswith("show paths"):
             return json.dumps({"view":"/graph"})
         return json.dumps({"text":"confirm","actions":[{"op":"pause","params":{}}]})
@@ -278,8 +281,18 @@ def test_graph(
     assert "ms: 11 -> 8" not in mismatch
     run("publish", historical["visit"], refused=True)
     assert "Cancelled" in console("pause now\nno\n/quit\n")
+    preview = console("探索融合\nno\n/quit\n")
+    assert "等待确认" in preview
+    assert "研究目标: 比较两个实现" in preview
+    assert "规划步数上限: 3" in preview
+    assert '"params"' not in preview
+    assert "已取消" in preview
     assert not run("status")["paused"]
-    assert "foreground_input" in console("pause now\n/graph\nyes\n/usage\n/quit\n")
+    accepted = console("pause now\n/graph\nyes\n/usage\n/quit\n")
+    assert "foreground_input" in accepted
+    assert "Scope: entire graph" in accepted
+    assert "Done · Pause new work" in accepted
+    assert '"paused"' not in accepted
     assert run("status")["paused"]
     assert "foreground_output" in console("/usage\n/quit\n")
 
@@ -296,6 +309,11 @@ def test_beyond_workspace(
     binding = json.loads((workspace / ".beyond.json").read_bytes())
     name = binding["graph"]
     assert "Graph r1" in capsys.readouterr().out
+    recent = places.state() / "beyond/last.json"
+    before = recent.read_bytes()
+    assert beyond.main(["doctor"]) == 0
+    assert "Read-only sandbox: OK" in capsys.readouterr().out
+    assert recent.read_bytes() == before
     assert cli.main(["graph", "pause", name]) == 0
     assert beyond.main(["--resume", "missing"]) == 1
     assert beyond.main(["--workspace", str(workspace), "--repo", str(tmp_path)]) == 1

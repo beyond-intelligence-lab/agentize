@@ -42,6 +42,10 @@ Every form also takes *--json*, *--daemon* _NAME_ and *--no-color*.
 
 # DESCRIPTION
 
+If an ACP process exits before completing startup, failures include its
+nonzero exit status when available and a recognized sandbox diagnostic
+where possible, not the process's raw standard error.
+
 A group of declared commands (see *hmz*(1)) on chats, conversations with one
 agent in a workspace. Every command has the daemon do what it does; *say*,
 *stop*, *set* and *commands* first carry on a chat no host holds.

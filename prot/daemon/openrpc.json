@@ -893,7 +893,7 @@
     },
     {
       "name": "epic.attach",
-      "summary": "Attach to a host as one frontend; opens an epic subscription.",
+      "summary": "Attach to a host as one frontend; opens an epic subscription. Interactive graph A turns may send incremental text events; result remains authoritative.",
       "description": "Attaches this session as one client of the host (starting the workspace's own host, or a new `chat:`/`exec:` one, where needed; `scratch` true makes a new folderless workspace). The subscription then receives, in order and uninterrupted: welcome; the history records kept (none if replay is false; only those after since.seq where since.epoch is the host's epoch and they are all kept); every snapshot (clients, claims, away, run, sessions, calls, waiting, pending, usage, board, envs); live; then each record and changed snapshot as it happens, and `figures` (at most 1/s) when figures is true. A folded chat slot is 409 `This chat has folded away.`, an ended exec slot 409 `This epic has ended.`. One session MAY hold any number of subscriptions. A reconnecting client attaches again with since. attempt reserves a start of that name, of the workspace, for this subscription's next epic.start, so that runs.attempt finds it pending from now on: until that start's host answers, or the subscription ends before it asked one. A starter names each start afresh. Refused: 409 `<attempt> is starting already.` for a name reserved already, 409 `<attempt> was started already.` for one a host of the workspace that answers took or an epic of the workspace says (a host that does not answer is not waited for), 409 `a start is reserved on a host of flows` on a chat or Ai-chan slot, 409 `This frontend has gone.` where the subscription ended as it attached, 400 `attempt is 8 to 128 letters, digits, '-' or '_'.` for one not matching its pattern; an attach that reserves changes things, as epic.start does, for a session's reach.",
       "paramStructure": "by-name",
       "params": [
@@ -9273,6 +9273,35 @@
         "scope": "never"
       },
       "x-hmz-writes": true
+    },
+    {
+      "name": "graph.doctor",
+      "summary": "Probe local read-only research sandbox startup.",
+      "description": "Run /bin/true under the read-only preset through the local controller without opening a graph or invoking a model. Return ok, sanitized diagnostic, and the daemon's preferred bwrap path and version (empty when unavailable). On Linux prefer a compatible installation-local bwrap >=0.5 at controller startup. Never relax the sandbox.",
+      "paramStructure": "by-name",
+      "params": [],
+      "result": {
+        "name": "diagnosis",
+        "schema": {
+          "type": "object",
+          "required": ["ok","diagnostic","bwrap","version"],
+          "properties": {
+            "ok":{"type":"boolean"},
+            "diagnostic":{"type":"string"},
+            "bwrap":{"type":"string"},
+            "version":{"type":"string"}
+          }
+        }
+      },
+      "errors": [
+        {"$ref":"#/components/errors/InvalidRequest"},
+        {"$ref":"#/components/errors/InvalidParams"},
+        {"$ref":"#/components/errors/InternalError"},
+        {"$ref":"#/components/errors/Cancelled"},
+        {"$ref":"#/components/errors/TooLarge"}
+      ],
+      "x-hmz-reach":{"scope":"never"},
+      "x-hmz-writes":false
     },
     {
       "name": "graph.status",

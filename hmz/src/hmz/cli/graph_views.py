@@ -3,12 +3,134 @@
 from __future__ import annotations
 
 import json
+import textwrap
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
 type Row = dict[str, Any]
+
+_ACTIONS = {
+    "explore": ("Start exploration with B", "让 B 开始探索"),
+    "steer": ("Guide B", "向 B 发送指导"),
+    "edge": ("Add a path", "添加研究路径"),
+    "decide": ("Review a path", "决定研究路径"),
+    "pause": ("Pause new work", "暂停派发新任务"),
+    "resume": ("Resume scheduling", "恢复任务调度"),
+    "answer": ("Answer a question", "答复问题"),
+    "resolve": ("Ask B to resolve a question", "交给 B 处理问题"),
+    "publish": ("Publish verified commit locally", "将已验证提交发布到本地共享分支"),
+    "archive": ("Archive and remove worktree", "归档并移除工作树"),
+    "restore": ("Restore worktree", "恢复工作树"),
+}
+_FIELDS = {
+    "message": ("Message", "内容"),
+    "steps": ("Max planning steps", "规划步数上限"),
+    "visit": ("Visit", "节点访问"),
+    "source": ("From", "起点"),
+    "target": ("To", "终点"),
+    "edge": ("Path", "路径"),
+    "decision": ("Decision", "决定"),
+    "reason": ("Reason", "理由"),
+    "question": ("Question", "问题"),
+    "reply": ("Reply", "答复"),
+}
+
+
+def proposal(actions: list[Row], agent: str, *, chinese: bool) -> str:
+    """Render the exact ordered actions awaiting confirmation, not model prose."""
+    lang = int(chinese)
+    lines = ["", ("Pending approval · not executed", "等待确认 · 尚未执行")[lang]]
+    for index, item in enumerate(actions, 1):
+        op, params = item["op"], item["params"]
+        lines.append(f"  {index}. {_ACTIONS[op][lang]}")
+        if op == "explore":
+            lines.append(f"     B · {agent}")
+        if op in {"pause", "resume"} and "visit" not in params:
+            lines.append(("     Scope: entire graph", "     范围: 整张研究图")[lang])
+        for key, labels in _FIELDS.items():
+            if key in params:
+                value = str(params[key]).replace("\n", "\n       ")
+                label = (
+                    ("Goal", "研究目标")[lang]
+                    if op == "explore" and key == "message"
+                    else labels[lang]
+                )
+                lines.append(f"     {label}: {value}")
+    lines.extend(
+        [
+            "",
+            ("Confirm: yes to execute / no to cancel", "输入 yes 执行  /  no 取消")[
+                lang
+            ],
+        ]
+    )
+    return "\n".join(lines)
+
+
+def receipt(op: str, result: Row, *, chinese: bool) -> str:
+    """Only describe the operation acknowledged by the daemon."""
+    lang = int(chinese)
+    if op == "explore":
+        return (
+            f"B started exploration {result['run']}. Follow progress with /graph.",
+            f"B 已启动探索 {result['run']}。输入 /graph 查看进度。",
+        )[lang]
+    if op == "resolve" and result.get("route"):
+        return (f"Still waiting for {result['route']}", f"仍需 {result['route']} 答复")[
+            lang
+        ] + f" · {result['question']}"
+    title = ("Done", "已执行")[lang]
+    facts = [
+        str(result[k])
+        for k in (
+            "run",
+            "visit",
+            "edge",
+            "question",
+            "decision",
+            "reply",
+            "commit",
+            "digest",
+        )
+        if result.get(k)
+    ]
+    if "bytes" in result:
+        facts.append(f"{result['bytes']} bytes")
+    return " · ".join([title, _ACTIONS[op][lang], *facts])
+
+
+def _values(values: Row) -> str:
+    return "  ·  ".join(f"{k}: {v}" for k, v in values.items()) or "—"
+
+
+def usage(data: Row) -> str:
+    """Keep estimates and context occupancy separate from billed totals."""
+    lines = ["Token usage", "  Native: " + _values(data["native"])]
+    for session in data["sessions"].values():
+        lines.extend(
+            [
+                f"  {session['role']} · {session['chat']}",
+                "    " + _values(session["counts"]),
+                "    Context: " + _values(session["context"]),
+            ]
+        )
+    if data["unavailable"]:
+        lines.append("  Unavailable: " + ", ".join(data["unavailable"]))
+    if data["estimated"]:
+        lines.append("  Estimated: " + _values(data["estimated"]))
+    lines.append(
+        _values(
+            {
+                k: v
+                for k, v in data.items()
+                if k not in {"native", "sessions", "unavailable", "estimated"}
+            }
+        )
+    )
+    return "\n".join(lines)
+
 
 HELP = """\
 /graph          Show visits and exploration paths
@@ -151,7 +273,7 @@ def _research(state: Row) -> str:
                         f"    Protocol: {data['protocol']}",
                         f"    Environment: {j.get('fingerprint') or 'unknown'}",
                         f"    Evidence: {data['evidence']}",
-                        "    Metrics: " + json.dumps(data["metrics"], sort_keys=True),
+                        "    Metrics: " + _values(data["metrics"]),
                     ]
                 )
             if not j.get("report"):
@@ -162,11 +284,7 @@ def _research(state: Row) -> str:
             lines.append(f"    Evidence: {report['evidence']}")
             lines.append(
                 "    Metrics: "
-                + (
-                    json.dumps(report["metrics"], sort_keys=True)
-                    if report["metrics"]
-                    else "unknown"
-                )
+                + (_values(report["metrics"]) if report["metrics"] else "unknown")
             )
         if not reported:
             lines.append("  No structured report; metrics unknown.")
@@ -225,6 +343,28 @@ def render(command: str, state: Row, history: Iterable[Row]) -> str:
         for jid, job in state["jobs"].items():
             if job["visit"] == key:
                 lines.append(f"  {jid} {job['role']} [{job['status']}]")
-                if evidence.get(jid):
+                if job.get("report"):
+                    report = json.loads(job["report"])
+                    lines.extend(
+                        [
+                            f"    Self-reported: {report['finding']}",
+                            f"    Evidence: {report['evidence']}",
+                            "    Metrics: " + _values(report["metrics"]),
+                        ]
+                    )
+                elif job.get("measurement"):
+                    record = json.loads(job["measurement"])
+                    lines.extend(
+                        [
+                            textwrap.indent(
+                                evidence[jid].rpartition("HMZ_MEASURE:")[0].rstrip(),
+                                "    ",
+                            ),
+                            f"    Protocol: {record['protocol']}",
+                            f"    Evidence: {record['evidence']}",
+                            "    Metrics: " + _values(record["metrics"]),
+                        ]
+                    )
+                elif evidence.get(jid):
                     lines.extend("    " + line for line in evidence[jid].splitlines())
     return "\n".join(lines)

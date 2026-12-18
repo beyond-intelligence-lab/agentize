@@ -79,6 +79,10 @@ Other agents use local excerpts at 8192 estimated retained tokens or /compact.
 Copilot and Codex exploration reuse the planning chat for this graph and agent;
 work, independent verification and decision chats remain isolated.
 With --json emit one object per output with a text field.
+Interactive terminals may preview the foreground reply incrementally,
+render Markdown and show activity, tool summaries and graph status.
+Previews never authorize or execute actions. Only the complete response
+can present a confirmation. Redirected and JSON output omit live frames.
 
 Console read-only views can be requested in natural language or entered
 directly without a model call. /help lists commands. /graph shows visits,

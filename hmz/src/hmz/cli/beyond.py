@@ -12,6 +12,7 @@ from pathlib import Path
 from hmz import atomic, places
 from hmz.cli import graph_console
 from hmz.cli.tree import Call
+from hmz.rpc import Code
 from hmz.sdk import Refused
 
 
@@ -80,7 +81,11 @@ def main(argv: list[str] | None = None) -> int:
         metavar="GRAPH",
         help="reopen the last or named graph",
     )
-    parser.add_argument("task", nargs="?", help="initial message to A")
+    parser.add_argument(
+        "task",
+        nargs="?",
+        help="initial message to A, or doctor to check sandbox startup",
+    )
     args = parser.parse_args(argv)
     if args.resume is not None and any(
         x is not None for x in (args.repo, args.workspace, args.task)
@@ -89,6 +94,27 @@ def main(argv: list[str] | None = None) -> int:
     args.agent = None
     call = Call(("graph", "console"), args)
     try:
+        if args.task == "doctor" and not args.repo and not args.workspace:
+            try:
+                report = call.client.call("graph.doctor", {})
+            except Refused as error:
+                if error.code == Code.METHOD_NOT_FOUND:
+                    raise ValueError(
+                        "The running daemon predates doctor. Close idle HMZ clients "
+                        "and retry after the daemon exits."
+                    ) from error
+                raise
+            print("Local daemon: OK")
+            if sys.platform.startswith("linux"):
+                print(
+                    f"Preferred bwrap: {report['bwrap'] or 'not found'} "
+                    f"({report['version'] or 'unknown version'})"
+                )
+            if report["ok"]:
+                print("Read-only sandbox: OK")
+                return 0
+            print(f"Read-only sandbox: FAILED. {report['diagnostic']}", file=sys.stderr)
+            return 1
         home = places.state() / "beyond"
         binding = _open(call, home)
         args.graph = binding["graph"]

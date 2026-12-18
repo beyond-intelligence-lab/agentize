@@ -8,6 +8,8 @@ from typing import TYPE_CHECKING, Any
 from hmz.coganchor.agents.usage import ADAPTERS
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from hmz.sdk.client import Client
 
 type Data = dict[str, Any]
@@ -34,10 +36,20 @@ def snapshots(client: Client, chat: str) -> dict[str, Data]:
 
 
 def converse(
-    client: Client, repo: str, agent: str, prompt: str, chat: str = ""
+    client: Client,
+    repo: str,
+    agent: str,
+    prompt: str,
+    chat: str = "",
+    *,
+    progress: Callable[[str, str], None] | None = None,
 ) -> tuple[str, str]:
     """Keep native chats warm. A new unsupported chat is released after its turn."""
     chats = client.chats
+    if progress is not None:
+        from hmz.coganchor.agents.acp import GRAPH_STREAM
+
+        prompt = GRAPH_STREAM + prompt.removeprefix("Graph console A. ")
     if chat:
         turn = chats.ask(chat, prompt)
     else:
@@ -47,7 +59,16 @@ def converse(
         chat = started.chat
         turn = chats.follow(started.workspace, started.slot)
     with turn:
-        answer = turn.wait()
+        if progress is None:
+            answer = turn.wait()
+        else:
+            for message in turn:
+                if message.get("type") != "event" or message.get("whose"):
+                    continue
+                kind = message.get("kind")
+                if kind in ("text", "tool"):
+                    progress(str(kind), str(message.get("text") or ""))
+            answer = turn.answer
     if not turn.done or turn.failed or not answer:
         raise ValueError(turn.failed or "No answer from graph agent.")
     if not native(agent) and not snapshots(client, chat):

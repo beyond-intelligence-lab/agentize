@@ -63,6 +63,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, cast
 
 from hmz.coganchor.beneath import Resolved
 from hmz.coganchor.launch import popen
+from hmz.coganchor.sandbox_check import diagnostic
 
 from .base import AgentBase, SessionBase, _programs
 from .config import AgentConfig, Unfenced
@@ -86,6 +87,7 @@ if TYPE_CHECKING:
 #: Every ACP server this was checked against -- kimi, opencode, qwen, grok -- answers 1 to a
 #: client asking for 99, which is that negotiation working rather than a reason to send more.
 _VERSION = 1
+GRAPH_STREAM = "Graph console A. Stream reply text. "
 
 #: What a client offers an agent when nothing has asked it to offer anything, which is the
 #: whole of what the protocol lets one offer and none of it. A client that says it reads files
@@ -207,6 +209,8 @@ class AcpConnection:
     writing: threading.Lock = field(default_factory=threading.Lock)
     said: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
     at: int = 0
+    _reader: threading.Thread | None = field(default=None, init=False, repr=False)
+    _problem: str = field(default="", init=False)
 
     def start(self) -> None:
         """Spawns the agent, if it is not already up."""
@@ -222,6 +226,29 @@ class AcpConnection:
             env=self.environ,
             cwd=self.cwd,
         )
+        self._problem = ""
+        self._reader = threading.Thread(
+            target=self._drain, args=(self.proc,), daemon=True
+        )
+        self._reader.start()
+
+    def _drain(self, proc: subprocess.Popen[str]) -> None:
+        if proc.stderr is None:
+            return
+        tail = ""
+        with contextlib.suppress(OSError, ValueError), proc.stderr as stream:
+            while chunk := stream.read(4096):
+                if not self._problem:
+                    tail = tail[-4096:] + chunk
+                    self._problem = diagnostic(tail)
+
+    def startup_failure(self, reason: str) -> Failed:
+        """Close a failed handshake before reporting the child's actual status."""
+        proc = self.proc
+        self.stop()
+        code = proc.returncode if proc else None
+        detail = f"{self._problem} Run beyond doctor." if self._problem else reason
+        return Failed(code or 1, self.argv, "", detail)
 
     def send(self, method: str, params: dict[str, Any]) -> int:
         """Writes one request and answers with the id it went under.
@@ -330,9 +357,8 @@ class AcpConnection:
         with contextlib.suppress(OSError, ValueError):
             if proc.stdout is not None:
                 proc.stdout.close()
-        with contextlib.suppress(OSError, ValueError):
-            if proc.stderr is not None:
-                proc.stderr.close()
+        if self._reader is not None:
+            self._reader.join(timeout=1)
 
 
 @dataclass
@@ -551,8 +577,7 @@ class AcpSession(SessionBase):
             asked, params = self._opening()
             opened = self._settle(link, link.send(asked, params))
         except _Stopped as gone:
-            link.stop()
-            raise Failed(1, argv, "", str(gone)) from gone
+            raise link.startup_failure(str(gone)) from gone
         except ValueError as refused:
             link.stop()
             failed = Unrecoverable if isinstance(refused, _UntakenError) else Failed
@@ -712,12 +737,15 @@ class AcpSession(SessionBase):
             raise answered
         return cast("dict[str, Any]", answered)
 
-    def _serving(self, link: AcpConnection, at: int) -> Iterator[Event]:
+    def _serving(
+        self, link: AcpConnection, at: int, *, fragments: bool = False
+    ) -> Iterator[Event]:
         """Reads until one request is answered, saying what the agent says on the way.
 
         Args:
           link: The agent.
           at: The id being waited for.
+          fragments: Pass answer chunks through before the turn finishes.
 
         Yields:
           What the agent said while it worked.
@@ -731,7 +759,7 @@ class AcpSession(SessionBase):
                 link.answers[at] = _Stopped("the agent stopped before it answered")
                 raise cast("_Stopped", link.answers[at])
             if "method" in message:
-                yield from self._asked(link, message)
+                yield from self._asked(link, message, fragments=fragments)
                 continue
             if message.get("id") != at:
                 continue  # an answer to something else, which nothing here is waiting on
@@ -741,12 +769,15 @@ class AcpSession(SessionBase):
                 link.answers[at] = message.get("result") or {}
             return
 
-    def _asked(self, link: AcpConnection, message: dict[str, Any]) -> Iterator[Event]:
+    def _asked(
+        self, link: AcpConnection, message: dict[str, Any], *, fragments: bool = False
+    ) -> Iterator[Event]:
         """Answers something the agent said or asked, and says what is worth showing.
 
         Args:
           link: The agent.
           message: What it sent.
+          fragments: Pass answer chunks through before the turn finishes.
 
         Yields:
           What it said, for a notification that is the agent talking.
@@ -754,7 +785,9 @@ class AcpSession(SessionBase):
         method = str(message.get("method") or "")
         params = cast("dict[str, Any]", message.get("params") or {})
         if method == "session/update":
-            yield from self._told(cast("dict[str, Any]", params.get("update") or {}))
+            yield from self._told(
+                cast("dict[str, Any]", params.get("update") or {}), fragments=fragments
+            )
             return
         if "id" not in message:
             return  # a notification of some other kind: nothing to answer, nothing to show
@@ -1119,11 +1152,14 @@ class AcpSession(SessionBase):
                 return {"outcome": "selected", "optionId": str(one.get("optionId"))}
         return {"outcome": "cancelled"}
 
-    def _told(self, update: dict[str, Any]) -> Iterator[Event]:
+    def _told(
+        self, update: dict[str, Any], *, fragments: bool = False
+    ) -> Iterator[Event]:
         """Reads one `session/update`, whose variant names itself and is flattened beside it.
 
         Args:
           update: The update, as read.
+          fragments: Preserve individual answer chunks and their whitespace.
 
         Yields:
           What it said, which is nothing for one that moved a state along.
@@ -1152,7 +1188,10 @@ class AcpSession(SessionBase):
                     and words.strip() == _CONNECTOR_NOTICE
                 ):
                     return
-                self._saying.delta(says, words)
+                if fragments and says == "text":
+                    yield Event(kind="text", text=words)
+                else:
+                    self._saying.delta(says, words)
 
     def _stream(
         self, prompt: str, *, schema: type[BaseModel] | None = None
@@ -1175,6 +1214,7 @@ class AcpSession(SessionBase):
         link = self._connection()
         self._saying = Saying()
         said: list[str] = []
+        fragments = prompt.startswith(GRAPH_STREAM)
         # Under a clock: reading the agent is reading its stdout, and an agent still
         # holding that pipe open and never writing to it again is neither an answer nor
         # an exit. The process is this session's own, so the watchdog signals it; the
@@ -1195,7 +1235,7 @@ class AcpSession(SessionBase):
                     # goes on to take the turn anyway, so what arrived a moment early is done
                     # a moment late.
                     self._cuts()
-                for event in self._serving(link, at):
+                for event in self._serving(link, at, fragments=fragments):
                     watch.saw()
                     if event.kind == "text":
                         said.append(event.text)
@@ -1252,7 +1292,7 @@ class AcpSession(SessionBase):
                     "\n".join(said),
                     f"the turn ended on {why}",
                 )
-        yield Event(kind="result", text="\n".join(said).strip())
+        yield Event(kind="result", text=("" if fragments else "\n").join(said).strip())
 
     def interject(self, text: str) -> None:
         """Says something to the turn already running, which ACP has no way of doing.
